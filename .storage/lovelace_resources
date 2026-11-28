@@ -11,12 +11,12 @@
       },
       {
         "id": "c76332eac9534afb9f39af5eed6480e8",
-        "url": "/browser_mod.js?automatically-added&2.13.5",
+        "url": "/browser_mod.js?automatically-added&3.4.2",
         "type": "module"
       },
       {
         "id": "7e393107881c4117a77fe1555e99cc46",
-        "url": "/local/community/lovelace-mushroom/mushroom.js?v=444350375511",
+        "url": "/local/community/lovelace-mushroom/mushroom.js?v=444350375-v5.3.0",
         "type": "module"
       },
       {
@@ -41,12 +41,12 @@
       },
       {
         "id": "ffb89f0ddfcb484386e0d4988e730f37",
-        "url": "/local/community/lovelace-multiple-entity-row/multiple-entity-row.js?v=178921037451",
+        "url": "/local/community/lovelace-multiple-entity-row/multiple-entity-row.js?v=178921037-v4.13.1",
         "type": "module"
       },
       {
         "id": "c8aac57eaa104a68be49adf4dac4dbbf",
-        "url": "/local/community/kiosk-mode/kiosk-mode.js?v=4973191281400",
+        "url": "/local/community/kiosk-mode/kiosk-mode.js?v=497319128-v16.0.0",
         "type": "module"
       },
       {
@@ -61,7 +61,7 @@
       },
       {
         "id": "a344d073f7d240f481d8d369068f0f68",
-        "url": "/local/community/custom-sonos-card/custom-sonos-card.js?v=4494168161070",
+        "url": "/local/community/custom-sonos-card/custom-sonos-card.js?v=449416816-v10.11.0",
         "type": "module"
       },
       {
