@@ -20,7 +20,7 @@ default_language_version:
 
 repos:
   - repo: https://github.com/lexijamesesq/dotty
-    rev: v2026.12.03
+    rev: v2026.12.04
     hooks:
       - id: gitleaks-staged
         stages: [pre-commit]
