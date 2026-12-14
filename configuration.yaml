@@ -31,7 +31,6 @@ logbook:
       - switch
 
 lovelace:
-  mode: storage
   dashboards:
     lovelace-dashboard:
       mode: yaml
