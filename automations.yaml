@@ -56,28 +56,25 @@
   - action: script.turn_on
     target:
       entity_id: script.lighting_rec_room_canvas
-- alias: Alert Laundry On
-  trigger:
+- id: 09d1611ef5a2482785ffcb7282228c4d
+  alias: Alert Laundry On
+  triggers:
   - platform: state
     entity_id: input_boolean.mode_laundry
     to: 'on'
-  action:
-  - service: select.select_option
+  actions:
+  - action: zwave_js.bulk_set_partial_config_parameters
+    alias: Pulse blue at 33% until laundry mode clears
     target:
       entity_id: select.laundry_switch_all_led_strip_effect_effect
     data:
-      option: Pulse
-  - service: number.set_value
-    target:
-      entity_id: number.laundry_switch_all_led_strip_effect_color
-    data:
-      value: 170
-  - service: number.set_value
-    target:
-      entity_id: number.laundry_switch_all_led_strip_effect_duration
-    data:
-      value: 255
-  id: 09d1611ef5a2482785ffcb7282228c4d
+      endpoint: 0
+      parameter: 99
+      value:
+        '0x000000FF': 255
+        '0x0000FF00': 33
+        '0x00FF0000': 170
+        '0xFF000000': 4
 - alias: Alert Laundry Off
   trigger:
   - platform: state
@@ -4506,24 +4503,19 @@
         continue_on_error: true
         target:
           entity_id: script.lighting_security_breach
-      - action: select.select_option
+      - action: zwave_js.bulk_set_partial_config_parameters
+        alias: Pulse red at 33% for 60 seconds
         continue_on_error: true
         target:
           entity_id: group.led_strip_effect
         data:
-          option: Pulse
-      - action: number.set_value
-        continue_on_error: true
-        target:
-          entity_id: group.led_strip_effect_color
-        data:
-          value: 0
-      - action: number.set_value
-        continue_on_error: true
-        target:
-          entity_id: group.led_strip_effect_duration
-        data:
-          value: 60
+          endpoint: 0
+          parameter: 99
+          value:
+            '0x000000FF': 60
+            '0x0000FF00': 33
+            '0x00FF0000': 0
+            '0xFF000000': 4
   mode: restart
   variables:
     breach_name: '{{ state_attr(states(''input_text.alarm_last_breach''), ''friendly_name'')
