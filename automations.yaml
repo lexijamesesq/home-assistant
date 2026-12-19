@@ -1290,40 +1290,44 @@
           thread-id: system
           sound: gesture.wav
   id: da0d7059831e49039dd18a25de59cc04
-- alias: Notify Server Rack - UPS on Battery
-  trigger:
-  - platform: state
-    entity_id: sensor.server_rack_ups_status_data
-    to: OB DISCHRG
-  - platform: state
-    entity_id: sensor.server_rack_ups_status_data
-    to: OB DISCHRG
+- id: 37a8db6400a94de39b9e36aa272cbf98
+  alias: Notify Server Rack - UPS on Battery
+  triggers:
+  - platform: template
+    id: '0'
+    value_template: '{{ ''OB'' in states(''sensor.server_rack_ups_status_data'').split()
+      }}'
+  - platform: template
+    id: '5'
+    value_template: '{{ ''OB'' in states(''sensor.server_rack_ups_status_data'').split()
+      }}'
     for:
       minutes: 5
-  - platform: state
-    entity_id: sensor.server_rack_ups_status_data
-    to: OB DISCHRG
+  - platform: template
+    id: '10'
+    value_template: '{{ ''OB'' in states(''sensor.server_rack_ups_status_data'').split()
+      }}'
     for:
       minutes: 10
-  - platform: state
-    entity_id: sensor.server_rack_ups_status_data
-    to: OB DISCHRG
+  - platform: template
+    id: '15'
+    value_template: '{{ ''OB'' in states(''sensor.server_rack_ups_status_data'').split()
+      }}'
     for:
       minutes: 15
-  - platform: state
-    entity_id: sensor.server_rack_ups_status_data
-    to: OB DISCHRG
+  - platform: template
+    id: '20'
+    value_template: '{{ ''OB'' in states(''sensor.server_rack_ups_status_data'').split()
+      }}'
     for:
       minutes: 20
-  action:
-  - service: notify.lexi_phone
-    data:
+  actions:
+  - data:
       title: Server Rack
-      message: "{%- if ((as_timestamp(now()) - as_timestamp(states.sensor.server_rack_ups_status_data.last_changed))
-        / 60) | int(0) < 5 -%}\n  The UPS is running on battery power.\n{%- else -%}\n
-        \ The UPS has been running on battery power for {{ (trigger.for.total_seconds()
-        / 60) | int(0) }} minutes. {{ states.sensor.server_rack_ups_battery_charge.state
-        }}% remaining.\n{%- endif %}"
+      message: "{%- if trigger.id == '0' -%}\n  The UPS is running on battery power.\n{%-
+        else -%}\n  The UPS has been running on battery power for {{ trigger.id }}
+        minutes.{% if has_value('sensor.server_rack_ups_battery_charge') %} {{ states('sensor.server_rack_ups_battery_charge')
+        }}% remaining.{% endif %}\n{%- endif %}"
       data:
         url: /dashboard-home/health
         push:
@@ -1331,27 +1335,30 @@
           sound:
             name: siren.wav
             critical: 1
-            volume: 1.0
-  id: 37a8db6400a94de39b9e36aa272cbf98
-- alias: Notify Server Rack - UPS Online
-  trigger:
+            volume: 1
+    action: notify.lexi_phone
+- id: d67d597acf40444d9181941c7b796c56
+  alias: Notify Server Rack - UPS Online
+  triggers:
   - platform: state
     entity_id: sensor.server_rack_ups_status_data
-    to: OL CHRG
-    from: OB DISCHRG
-  action:
-  - service: notify.lexi_phone
-    data:
+    to:
+  conditions:
+  - condition: template
+    value_template: "{{ trigger.from_state is not none and trigger.to_state is not
+      none\n   and 'OB' in trigger.from_state.state.split()\n   and 'OL' in trigger.to_state.state.split()\n
+      \  and 'OB' not in trigger.to_state.state.split() }}"
+  actions:
+  - data:
       title: Server Rack
-      message: "{% if is_state('sensor.server_rack_ups_status_data', 'OL') %}\n  The
-        UPS is online and fully charged.\n{% elif is_state('sensor.server_rack_ups_status_data',
-        'OL CHRG') %}\n  The UPS is back online and charging.\n{% endif %}"
+      message: The UPS is back online{% if 'CHRG' in trigger.to_state.state.split()
+        %} and charging{% endif %}.
       data:
         url: /dashboard-home/health
         push:
           thread-id: system
           sound: gesture.wav
-  id: d67d597acf40444d9181941c7b796c56
+    action: notify.lexi_phone
 - alias: Notify HACS - Updates Available
   trigger:
   - platform: state
