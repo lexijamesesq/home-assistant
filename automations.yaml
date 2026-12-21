@@ -1276,8 +1276,6 @@
     for:
       minutes: 5
   conditions:
-  - "{{ states('sensor.woodhouse_cpu1_temp') | float(69) < 69\n   and states('sensor.woodhouse_cpu2_temp')
-    | float(69) < 69 }}"
   - "{{ as_timestamp(state_attr('automation.notify_woodhouse_excessive_cpu_temp',
     'last_triggered'), 0)\n   > as_timestamp(this.attributes.get('last_triggered'),
     0) }}"
