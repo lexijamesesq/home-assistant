@@ -62,7 +62,7 @@
       field: '"load15"'
       database: server_metrics
     - name: Woodhouse CPU1 Temp
-      unit_of_measurement: "ºC"
+      unit_of_measurement: "°C"
       # Use the most recent complete sample or a newer observed hot core.
       group_function: last
       measurement: >-
@@ -75,7 +75,7 @@
       value_template: "{{ value | float | round() if is_number(value) else none }}"
       database: server_metrics
     - name: Woodhouse CPU2 Temp
-      unit_of_measurement: "ºC"
+      unit_of_measurement: "°C"
       # Use the most recent complete sample or a newer observed hot core.
       group_function: last
       measurement: >-
@@ -129,7 +129,7 @@
       field: '"load15"'
       database: server_metrics
     - name: Black Pearl CPU Temp
-      unit_of_measurement: "ºC"
+      unit_of_measurement: "°C"
       group_function: last
       where: '"host" = ''blackpearl'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
       value_template: "{{ value | round() }}"
@@ -148,6 +148,104 @@
       unit_of_measurement: "%"
       group_function: last
       where: '"host" = ''blackpearl'' and time > now() - 5m'
+      value_template: "{{ value | round() }}"
+      measurement: '"disk"'
+      field: '"used_percent"'
+      database: server_metrics
+    # Calcifer Server
+    - name: Calcifer CPU Load 1
+      unit_of_measurement: "1 min"
+      group_function: last
+      where: '"host" = ''calcifer'' and time > now() - 5m'
+      value_template: "{{ value | round(2) }}"
+      measurement: '"system"'
+      field: '"load1"'
+      database: server_metrics
+    - name: Calcifer CPU Load 5
+      unit_of_measurement: "5 min"
+      group_function: last
+      where: '"host" = ''calcifer'' and time > now() - 5m'
+      value_template: "{{ value | round(2) }}"
+      measurement: '"system"'
+      field: '"load5"'
+      database: server_metrics
+    - name: Calcifer CPU Load 15
+      unit_of_measurement: "15 min"
+      group_function: last
+      where: '"host" = ''calcifer'' and time > now() - 5m'
+      value_template: "{{ value | round(2) }}"
+      measurement: '"system"'
+      field: '"load15"'
+      database: server_metrics
+    - name: Calcifer CPU Temp
+      unit_of_measurement: "°C"
+      group_function: last
+      where: '"host" = ''calcifer'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
+      value_template: "{{ value | round() }}"
+      measurement: '"sensors"'
+      field: '"temp_input"'
+      database: server_metrics
+    - name: Calcifer RAM Used
+      unit_of_measurement: "%"
+      group_function: last
+      where: '"host" = ''calcifer'' and time > now() - 5m'
+      value_template: "{{ value | round() }}"
+      measurement: '"mem"'
+      field: '"used_percent"'
+      database: server_metrics
+    - name: Calcifer Disk Used
+      unit_of_measurement: "%"
+      group_function: last
+      where: '"host" = ''calcifer'' and time > now() - 5m'
+      value_template: "{{ value | round() }}"
+      measurement: '"disk"'
+      field: '"used_percent"'
+      database: server_metrics
+    # Susuwatari Server
+    - name: Susuwatari CPU Load 1
+      unit_of_measurement: "1 min"
+      group_function: last
+      where: '"host" = ''susuwatari'' and time > now() - 5m'
+      value_template: "{{ value | round(2) }}"
+      measurement: '"system"'
+      field: '"load1"'
+      database: server_metrics
+    - name: Susuwatari CPU Load 5
+      unit_of_measurement: "5 min"
+      group_function: last
+      where: '"host" = ''susuwatari'' and time > now() - 5m'
+      value_template: "{{ value | round(2) }}"
+      measurement: '"system"'
+      field: '"load5"'
+      database: server_metrics
+    - name: Susuwatari CPU Load 15
+      unit_of_measurement: "15 min"
+      group_function: last
+      where: '"host" = ''susuwatari'' and time > now() - 5m'
+      value_template: "{{ value | round(2) }}"
+      measurement: '"system"'
+      field: '"load15"'
+      database: server_metrics
+    - name: Susuwatari CPU Temp
+      unit_of_measurement: "°C"
+      group_function: last
+      where: '"host" = ''susuwatari'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
+      value_template: "{{ value | round() }}"
+      measurement: '"sensors"'
+      field: '"temp_input"'
+      database: server_metrics
+    - name: Susuwatari RAM Used
+      unit_of_measurement: "%"
+      group_function: last
+      where: '"host" = ''susuwatari'' and time > now() - 5m'
+      value_template: "{{ value | round() }}"
+      measurement: '"mem"'
+      field: '"used_percent"'
+      database: server_metrics
+    - name: Susuwatari Disk Used
+      unit_of_measurement: "%"
+      group_function: last
+      where: '"host" = ''susuwatari'' and time > now() - 5m'
       value_template: "{{ value | round() }}"
       measurement: '"disk"'
       field: '"used_percent"'
