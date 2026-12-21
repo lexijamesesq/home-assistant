@@ -1267,21 +1267,20 @@
             critical: 1
             volume: 1.0
   id: a441ee8487ce48efad56db29a82da9f2
-- alias: Notify Woodhouse - Normal CPU Temp
-  trigger:
-  - platform: numeric_state
-    entity_id:
-    - sensor.woodhouse_cpu1_temp
-    - sensor.woodhouse_cpu2_temp
-    below: 69
+- id: da0d7059831e49039dd18a25de59cc04
+  alias: Notify Woodhouse - Normal CPU Temp
+  triggers:
+  - platform: template
+    value_template: "{{ states('sensor.woodhouse_cpu1_temp') | float(69) < 69\n   and
+      states('sensor.woodhouse_cpu2_temp') | float(69) < 69 }}"
     for:
       minutes: 5
-  condition:
-  - '{{ trigger.from_state is not none }}'
-  - '{{ trigger.from_state.state is number }}'
-  action:
-  - service: notify.lexi_phone
-    data:
+  conditions:
+  - "{{ as_timestamp(state_attr('automation.notify_woodhouse_excessive_cpu_temp',
+    'last_triggered'), 0)\n   > as_timestamp(this.attributes.get('last_triggered'),
+    0) }}"
+  actions:
+  - data:
       title: Woodhouse
       message: The server has been restored to a normal operating temperature.
       data:
@@ -1289,7 +1288,7 @@
         push:
           thread-id: system
           sound: gesture.wav
-  id: da0d7059831e49039dd18a25de59cc04
+    action: notify.lexi_phone
 - id: 37a8db6400a94de39b9e36aa272cbf98
   alias: Notify Server Rack - UPS on Battery
   triggers:
