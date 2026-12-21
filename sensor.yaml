@@ -35,218 +35,251 @@
   port: !secret influxdb_port
   username: !secret influxdb_username
   password: !secret influxdb_password
+  # A missing InfluxDB value must reach HA as null. A value_template here
+  # converts null to the text "None", which a numeric sensor cannot publish.
+  # Round the latest sample in InfluxQL. ceil(x/2 - .25) + floor(x/2 + .25)
+  # keeps half ties even (68.5 stays 68). For load, x is scaled by 100.
   queries:
     # Woodhouse Server
     - name: Woodhouse CPU Load 1
       unit_of_measurement: "1 min"
       group_function: last
-      where: '"host" = ''woodhouse'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load1"'
+      measurement: >-
+        (SELECT (ceil(last("load1") * 50.0 - 0.25) + floor(last("load1") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'woodhouse' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Woodhouse CPU Load 5
       unit_of_measurement: "5 min"
       group_function: last
-      where: '"host" = ''woodhouse'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load5"'
+      measurement: >-
+        (SELECT (ceil(last("load5") * 50.0 - 0.25) + floor(last("load5") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'woodhouse' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Woodhouse CPU Load 15
       unit_of_measurement: "15 min"
       group_function: last
-      where: '"host" = ''woodhouse'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load15"'
+      measurement: >-
+        (SELECT (ceil(last("load15") * 50.0 - 0.25) + floor(last("load15") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'woodhouse' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Woodhouse CPU1 Temp
       unit_of_measurement: "°C"
-      # Use the most recent complete sample or a newer observed hot core.
       group_function: last
+      # Collapse repeated readings per core before counting. Honor hot partial samples.
       measurement: >-
-        (SELECT max("temp_input") AS peak, count("temp_input") AS n
-        FROM "sensors" WHERE "host"='woodhouse' AND "chip"='coretemp-isa-0000'
+        (SELECT ceil("peak" / 2.0 - 0.25) + floor("peak" / 2.0 + 0.25) AS rounded
+        FROM (SELECT max("core_peak") AS peak, count("core_peak") AS n
+        FROM (SELECT max("temp_input") AS core_peak FROM "sensors"
+        WHERE "host"='woodhouse' AND "chip"='coretemp-isa-0000'
         AND "feature" =~ /^core_(0|1|2|8|9|10)$/ AND time > now()-2m
-        GROUP BY time(1s) fill(none) ORDER BY time DESC)
-      field: '"peak"'
-      where: '("n" = 6 OR "peak" >= 69) ORDER BY time DESC LIMIT 1'
-      value_template: "{{ value | float | round() if is_number(value) else none }}"
+        GROUP BY time(1s), "feature" fill(none))
+        WHERE time > now()-2m GROUP BY time(1s) fill(none))
+        WHERE ("n" = 6 OR "peak" >= 69) ORDER BY time DESC LIMIT 1)
+      field: '"rounded"'
+      where: 'time > now()-2m ORDER BY time DESC LIMIT 1'
       database: server_metrics
     - name: Woodhouse CPU2 Temp
       unit_of_measurement: "°C"
-      # Use the most recent complete sample or a newer observed hot core.
       group_function: last
+      # Collapse repeated readings per core before counting. Honor hot partial samples.
       measurement: >-
-        (SELECT max("temp_input") AS peak, count("temp_input") AS n
-        FROM "sensors" WHERE "host"='woodhouse' AND "chip"='coretemp-isa-0001'
+        (SELECT ceil("peak" / 2.0 - 0.25) + floor("peak" / 2.0 + 0.25) AS rounded
+        FROM (SELECT max("core_peak") AS peak, count("core_peak") AS n
+        FROM (SELECT max("temp_input") AS core_peak FROM "sensors"
+        WHERE "host"='woodhouse' AND "chip"='coretemp-isa-0001'
         AND "feature" =~ /^core_(0|1|2|8|9|10)$/ AND time > now()-2m
-        GROUP BY time(1s) fill(none) ORDER BY time DESC)
-      field: '"peak"'
-      where: '("n" = 6 OR "peak" >= 69) ORDER BY time DESC LIMIT 1'
-      value_template: "{{ value | float | round() if is_number(value) else none }}"
+        GROUP BY time(1s), "feature" fill(none))
+        WHERE time > now()-2m GROUP BY time(1s) fill(none))
+        WHERE ("n" = 6 OR "peak" >= 69) ORDER BY time DESC LIMIT 1)
+      field: '"rounded"'
+      where: 'time > now()-2m ORDER BY time DESC LIMIT 1'
       database: server_metrics
     - name: Woodhouse RAM Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''woodhouse'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"mem"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "mem" WHERE "host" = 'woodhouse' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Woodhouse Disk Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''woodhouse'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"disk"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "disk" WHERE "host" = 'woodhouse' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     # Black Pearl Server
     - name: Black Pearl CPU Load 1
       unit_of_measurement: "1 min"
       group_function: last
-      where: '"host" = ''blackpearl'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load1"'
+      measurement: >-
+        (SELECT (ceil(last("load1") * 50.0 - 0.25) + floor(last("load1") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'blackpearl' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Black Pearl CPU Load 5
       unit_of_measurement: "5 min"
       group_function: last
-      where: '"host" = ''blackpearl'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load5"'
+      measurement: >-
+        (SELECT (ceil(last("load5") * 50.0 - 0.25) + floor(last("load5") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'blackpearl' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Black Pearl CPU Load 15
       unit_of_measurement: "15 min"
       group_function: last
-      where: '"host" = ''blackpearl'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load15"'
+      measurement: >-
+        (SELECT (ceil(last("load15") * 50.0 - 0.25) + floor(last("load15") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'blackpearl' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Black Pearl CPU Temp
       unit_of_measurement: "°C"
       group_function: last
-      where: '"host" = ''blackpearl'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"sensors"'
-      field: '"temp_input"'
+      measurement: >-
+        (SELECT ceil(last("temp_input") / 2.0 - 0.25) + floor(last("temp_input") / 2.0 + 0.25) AS rounded
+        FROM "sensors" WHERE "host" = 'blackpearl' and "chip" = 'cpu_thermal-virtual-0' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Black Pearl RAM Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''blackpearl'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"mem"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "mem" WHERE "host" = 'blackpearl' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Black Pearl Disk Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''blackpearl'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"disk"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "disk" WHERE "host" = 'blackpearl' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     # Calcifer Server
     - name: Calcifer CPU Load 1
       unit_of_measurement: "1 min"
       group_function: last
-      where: '"host" = ''calcifer'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load1"'
+      measurement: >-
+        (SELECT (ceil(last("load1") * 50.0 - 0.25) + floor(last("load1") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'calcifer' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Calcifer CPU Load 5
       unit_of_measurement: "5 min"
       group_function: last
-      where: '"host" = ''calcifer'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load5"'
+      measurement: >-
+        (SELECT (ceil(last("load5") * 50.0 - 0.25) + floor(last("load5") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'calcifer' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Calcifer CPU Load 15
       unit_of_measurement: "15 min"
       group_function: last
-      where: '"host" = ''calcifer'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load15"'
+      measurement: >-
+        (SELECT (ceil(last("load15") * 50.0 - 0.25) + floor(last("load15") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'calcifer' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Calcifer CPU Temp
       unit_of_measurement: "°C"
       group_function: last
-      where: '"host" = ''calcifer'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"sensors"'
-      field: '"temp_input"'
+      measurement: >-
+        (SELECT ceil(last("temp_input") / 2.0 - 0.25) + floor(last("temp_input") / 2.0 + 0.25) AS rounded
+        FROM "sensors" WHERE "host" = 'calcifer' and "chip" = 'cpu_thermal-virtual-0' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Calcifer RAM Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''calcifer'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"mem"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "mem" WHERE "host" = 'calcifer' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Calcifer Disk Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''calcifer'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"disk"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "disk" WHERE "host" = 'calcifer' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     # Susuwatari Server
     - name: Susuwatari CPU Load 1
       unit_of_measurement: "1 min"
       group_function: last
-      where: '"host" = ''susuwatari'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load1"'
+      measurement: >-
+        (SELECT (ceil(last("load1") * 50.0 - 0.25) + floor(last("load1") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'susuwatari' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Susuwatari CPU Load 5
       unit_of_measurement: "5 min"
       group_function: last
-      where: '"host" = ''susuwatari'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load5"'
+      measurement: >-
+        (SELECT (ceil(last("load5") * 50.0 - 0.25) + floor(last("load5") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'susuwatari' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Susuwatari CPU Load 15
       unit_of_measurement: "15 min"
       group_function: last
-      where: '"host" = ''susuwatari'' and time > now() - 5m'
-      value_template: "{{ value | round(2) }}"
-      measurement: '"system"'
-      field: '"load15"'
+      measurement: >-
+        (SELECT (ceil(last("load15") * 50.0 - 0.25) + floor(last("load15") * 50.0 + 0.25)) / 100.0 AS rounded
+        FROM "system" WHERE "host" = 'susuwatari' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Susuwatari CPU Temp
       unit_of_measurement: "°C"
       group_function: last
-      where: '"host" = ''susuwatari'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"sensors"'
-      field: '"temp_input"'
+      measurement: >-
+        (SELECT ceil(last("temp_input") / 2.0 - 0.25) + floor(last("temp_input") / 2.0 + 0.25) AS rounded
+        FROM "sensors" WHERE "host" = 'susuwatari' and "chip" = 'cpu_thermal-virtual-0' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Susuwatari RAM Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''susuwatari'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"mem"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "mem" WHERE "host" = 'susuwatari' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
     - name: Susuwatari Disk Used
       unit_of_measurement: "%"
       group_function: last
-      where: '"host" = ''susuwatari'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"disk"'
-      field: '"used_percent"'
+      measurement: >-
+        (SELECT ceil(last("used_percent") / 2.0 - 0.25) + floor(last("used_percent") / 2.0 + 0.25) AS rounded
+        FROM "disk" WHERE "host" = 'susuwatari' and time > now() - 5m)
+      field: '"rounded"'
+      where: 'time > now()-5m'
       database: server_metrics
