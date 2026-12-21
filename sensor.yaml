@@ -62,7 +62,7 @@
       field: '"load15"'
       database: server_metrics
     - name: Woodhouse CPU1 Temp
-      unit_of_measurement: "ºC"
+      unit_of_measurement: "°C"
       # Use the most recent complete sample or a newer observed hot core.
       group_function: last
       measurement: >-
@@ -75,7 +75,7 @@
       value_template: "{{ value | float | round() if is_number(value) else none }}"
       database: server_metrics
     - name: Woodhouse CPU2 Temp
-      unit_of_measurement: "ºC"
+      unit_of_measurement: "°C"
       # Use the most recent complete sample or a newer observed hot core.
       group_function: last
       measurement: >-
@@ -129,7 +129,7 @@
       field: '"load15"'
       database: server_metrics
     - name: Black Pearl CPU Temp
-      unit_of_measurement: "ºC"
+      unit_of_measurement: "°C"
       group_function: last
       where: '"host" = ''blackpearl'' and "chip" = ''cpu_thermal-virtual-0'' and time > now() - 5m'
       value_template: "{{ value | round() }}"
