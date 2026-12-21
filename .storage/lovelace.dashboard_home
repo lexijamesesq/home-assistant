@@ -2273,6 +2273,52 @@
                   "heading": "Calcifer"
                 },
                 {
+                  "type": "entities",
+                  "show_header_toggle": false,
+                  "entities": [
+                    {
+                      "entity": "sensor.calcifer_cpu_load_15",
+                      "type": "custom:multiple-entity-row",
+                      "name": "Load",
+                      "show_state": false,
+                      "entities": [
+                        {
+                          "entity": "sensor.calcifer_cpu_load_1",
+                          "name": "1 min",
+                          "unit": " "
+                        },
+                        {
+                          "entity": "sensor.calcifer_cpu_load_5",
+                          "name": "5 min",
+                          "unit": " "
+                        },
+                        {
+                          "entity": "sensor.calcifer_cpu_load_15",
+                          "name": "15 min",
+                          "unit": " "
+                        },
+                        {
+                          "entity": "sensor.calcifer_ram_used",
+                          "name": "RAM"
+                        }
+                      ]
+                    },
+                    {
+                      "entity": "sensor.calcifer_cpu_temp",
+                      "type": "custom:multiple-entity-row",
+                      "name": "CPU Temp",
+                      "show_state": true
+                    },
+                    {
+                      "entity": "sensor.calcifer_disk_used",
+                      "type": "custom:multiple-entity-row",
+                      "name": "Storage",
+                      "show_state": true
+                    }
+                  ],
+                  "state_color": false
+                },
+                {
                   "type": "custom:uptime-card",
                   "entity": "sensor.calcifer_host_health_status",
                   "hours_to_show": 12,
@@ -2315,6 +2361,52 @@
                 {
                   "type": "heading",
                   "heading": "Susuwatari"
+                },
+                {
+                  "type": "entities",
+                  "show_header_toggle": false,
+                  "entities": [
+                    {
+                      "entity": "sensor.susuwatari_cpu_load_15",
+                      "type": "custom:multiple-entity-row",
+                      "name": "Load",
+                      "show_state": false,
+                      "entities": [
+                        {
+                          "entity": "sensor.susuwatari_cpu_load_1",
+                          "name": "1 min",
+                          "unit": " "
+                        },
+                        {
+                          "entity": "sensor.susuwatari_cpu_load_5",
+                          "name": "5 min",
+                          "unit": " "
+                        },
+                        {
+                          "entity": "sensor.susuwatari_cpu_load_15",
+                          "name": "15 min",
+                          "unit": " "
+                        },
+                        {
+                          "entity": "sensor.susuwatari_ram_used",
+                          "name": "RAM"
+                        }
+                      ]
+                    },
+                    {
+                      "entity": "sensor.susuwatari_cpu_temp",
+                      "type": "custom:multiple-entity-row",
+                      "name": "CPU Temp",
+                      "show_state": true
+                    },
+                    {
+                      "entity": "sensor.susuwatari_disk_used",
+                      "type": "custom:multiple-entity-row",
+                      "name": "Storage",
+                      "show_state": true
+                    }
+                  ],
+                  "state_color": false
                 },
                 {
                   "type": "custom:uptime-card",
