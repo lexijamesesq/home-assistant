@@ -63,19 +63,29 @@
       database: server_metrics
     - name: Woodhouse CPU1 Temp
       unit_of_measurement: "ºC"
+      # Ignore incomplete batches so a missing hot core cannot imply recovery.
       group_function: last
-      where: '"host" = ''woodhouse'' and "chip" = ''coretemp-isa-0000'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"sensors"'
-      field: '"temp_input"'
+      measurement: >-
+        (SELECT max("temp_input") AS peak, count("temp_input") AS n
+        FROM "sensors" WHERE "host"='woodhouse' AND "chip"='coretemp-isa-0000'
+        AND "feature" =~ /^core_(0|1|2|8|9|10)$/ AND time > now()-2m
+        GROUP BY time(1s) fill(none) ORDER BY time DESC LIMIT 1)
+      field: '"peak"'
+      where: '"n" = 6 ORDER BY time DESC'
+      value_template: "{{ value | float | round() if is_number(value) else none }}"
       database: server_metrics
     - name: Woodhouse CPU2 Temp
       unit_of_measurement: "ºC"
+      # Ignore incomplete batches so a missing hot core cannot imply recovery.
       group_function: last
-      where: '"host" = ''woodhouse'' and "chip" = ''coretemp-isa-0001'' and time > now() - 5m'
-      value_template: "{{ value | round() }}"
-      measurement: '"sensors"'
-      field: '"temp_input"'
+      measurement: >-
+        (SELECT max("temp_input") AS peak, count("temp_input") AS n
+        FROM "sensors" WHERE "host"='woodhouse' AND "chip"='coretemp-isa-0001'
+        AND "feature" =~ /^core_(0|1|2|8|9|10)$/ AND time > now()-2m
+        GROUP BY time(1s) fill(none) ORDER BY time DESC LIMIT 1)
+      field: '"peak"'
+      where: '"n" = 6 ORDER BY time DESC'
+      value_template: "{{ value | float | round() if is_number(value) else none }}"
       database: server_metrics
     - name: Woodhouse RAM Used
       unit_of_measurement: "%"
