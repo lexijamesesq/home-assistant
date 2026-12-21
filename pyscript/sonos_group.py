@@ -27,43 +27,65 @@ def _api_call(path):
         return False
 
 
+def _groups():
+    """Read the bridge's current coordinator for each room."""
+    response = task.executor(requests.get, f"{SONOS_API}/zones", timeout=10)
+    response.raise_for_status()
+    groups = {}
+    for zone in response.json():
+        for member in zone["members"]:
+            groups[member["roomName"]] = zone["coordinator"]["roomName"]
+    return groups
+
+
+def _move(room, target, delay, known_rooms):
+    """Wait for discovery to confirm one change before sending another."""
+    detach = room == target
+    path = f"{room}/leave" if detach else f"{room}/join/{target}"
+    if not _api_call(path):
+        raise RuntimeError(f"Sonos command failed for {room}")
+    for _ in range(3):
+        task.sleep(delay)
+        groups = _groups()
+        if not known_rooms.issubset(groups) or groups.get(room) != target:
+            continue
+        if detach and list(groups.values()).count(target) != 1:
+            continue
+        return groups
+    raise RuntimeError(f"Sonos did not confirm {room} under {target}")
+
+
 @service
 def sonos_group_all(coordinator_name=None, delay=2):
-    """Group all main Sonos speakers to a coordinator.
-
-    Uses node-sonos-http-api to leave/join speakers sequentially.
+    """Group the main speakers under Bedroom or another main room.
 
     Args:
         coordinator_name: Coordinator speaker name (default: Bedroom)
-        delay: Seconds between join operations (default: 2)
+        delay: Seconds between topology checks (default: 2)
     """
-    if coordinator_name is None:
-        coordinator_name = DEFAULT_COORDINATOR
+    target = coordinator_name or DEFAULT_COORDINATOR
+    rooms = [DEFAULT_COORDINATOR] + MAIN_GROUP_MEMBERS
+    groups = _groups()
+    if target not in rooms or not set(rooms).issubset(groups):
+        raise RuntimeError("Check Sonos coordinator and main speaker discovery")
 
-    log.info(f"sonos_group_all: Grouping {len(MAIN_GROUP_MEMBERS)} speakers "
-             f"to {coordinator_name}")
+    known_rooms = set(groups)
+    # Detach the target only if it follows another room or includes an outsider.
+    outsiders = [
+        room for room in groups if room not in rooms and groups[room] == target
+    ]
+    if groups[target] != target or outsiders:
+        groups = _move(target, target, delay, known_rooms)
 
-    # Phase 1: Leave coordinator first so it's standalone for joins
-    _api_call(f"{coordinator_name}/leave")
-    task.sleep(1)
+    # Move followers first so their old coordinator stays available until last.
+    pending = [room for room in rooms if groups.get(room) != target]
+    followers = [room for room in pending if groups.get(room) != room]
+    leaders = [room for room in pending if groups.get(room) == room]
+    for room in followers + leaders:
+        if groups.get(room) != target:
+            groups = _move(room, target, delay, known_rooms)
 
-    # Phase 2: Leave all members
-    for name in MAIN_GROUP_MEMBERS:
-        _api_call(f"{name}/leave")
-
-    task.sleep(delay)
-
-    # Phase 3: Join each member to coordinator
-    joined = []
-    failed = []
-    for name in MAIN_GROUP_MEMBERS:
-        ok = _api_call(f"{name}/join/{coordinator_name}")
-        if ok:
-            joined.append(name)
-        else:
-            failed.append(name)
-        task.sleep(delay)
-
-    log.info(f"sonos_group_all: {len(joined)}/{len(MAIN_GROUP_MEMBERS)} "
-             f"joined to {coordinator_name}. "
-             f"{'Failed: ' + str(failed) if failed else 'All succeeded.'}")
+    actual = {room for room in groups if groups[room] == target}
+    if actual != set(rooms):
+        raise RuntimeError("Sonos reported unexpected final group membership")
+    log.info(f"sonos_group_all: verified {len(rooms)} speakers under {target}")
