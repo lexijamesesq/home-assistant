@@ -2160,6 +2160,41 @@
                 },
                 {
                   "type": "custom:uptime-card",
+                  "entity": "sensor.woodhouse_host_health_status",
+                  "hours_to_show": 12,
+                  "icon": "mdi:arrow-up-circle-outline",
+                  "ko_icon": "mdi:arrow-down-circle-outline",
+                  "update_interval": 30,
+                  "severity": 20,
+                  "title_adaptive_color": false,
+                  "status_adaptive_color": true,
+                  "icon_adaptive_color": true,
+                  "tooltip_adaptive_color": true,
+                  "color": {
+                    "title": "var(--card-primary-color)",
+                    "footer": "var(--light-grey-color)",
+                    "ok": "var(--green-color)",
+                    "ko": "var(--red-color)",
+                    "half": "var(--yellow-color)"
+                  },
+                  "alias": {
+                    "ok": "Online",
+                    "ko": "Offline"
+                  },
+                  "title_template": "[[[ return 'Host health'; ]]]",
+                  "bar": {
+                    "height": 12,
+                    "round": 2,
+                    "amount": 12
+                  },
+                  "show": {
+                    "status": false
+                  },
+                  "ok": "up",
+                  "ko": "down"
+                },
+                {
+                  "type": "custom:uptime-card",
                   "entity": "sensor.plex_status",
                   "hours_to_show": 12,
                   "icon": "mdi:arrow-up-circle-outline",
@@ -2217,6 +2252,94 @@
                     "ko": "Offline"
                   },
                   "title_template": "[[[ return entity.attributes.friendly_name; ]]]",
+                  "bar": {
+                    "height": 12,
+                    "round": 2,
+                    "amount": 12
+                  },
+                  "show": {
+                    "status": false
+                  },
+                  "ok": "up",
+                  "ko": "down"
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Calcifer"
+                },
+                {
+                  "type": "custom:uptime-card",
+                  "entity": "sensor.calcifer_host_health_status",
+                  "hours_to_show": 12,
+                  "icon": "mdi:arrow-up-circle-outline",
+                  "ko_icon": "mdi:arrow-down-circle-outline",
+                  "update_interval": 30,
+                  "severity": 20,
+                  "title_adaptive_color": false,
+                  "status_adaptive_color": true,
+                  "icon_adaptive_color": true,
+                  "tooltip_adaptive_color": true,
+                  "color": {
+                    "title": "var(--card-primary-color)",
+                    "footer": "var(--light-grey-color)",
+                    "ok": "var(--green-color)",
+                    "ko": "var(--red-color)",
+                    "half": "var(--yellow-color)"
+                  },
+                  "alias": {
+                    "ok": "Online",
+                    "ko": "Offline"
+                  },
+                  "title_template": "[[[ return 'Host health'; ]]]",
+                  "bar": {
+                    "height": 12,
+                    "round": 2,
+                    "amount": 12
+                  },
+                  "show": {
+                    "status": false
+                  },
+                  "ok": "up",
+                  "ko": "down"
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Susuwatari"
+                },
+                {
+                  "type": "custom:uptime-card",
+                  "entity": "sensor.susuwatari_host_health_status",
+                  "hours_to_show": 12,
+                  "icon": "mdi:arrow-up-circle-outline",
+                  "ko_icon": "mdi:arrow-down-circle-outline",
+                  "update_interval": 30,
+                  "severity": 20,
+                  "title_adaptive_color": false,
+                  "status_adaptive_color": true,
+                  "icon_adaptive_color": true,
+                  "tooltip_adaptive_color": true,
+                  "color": {
+                    "title": "var(--card-primary-color)",
+                    "footer": "var(--light-grey-color)",
+                    "ok": "var(--green-color)",
+                    "ko": "var(--red-color)",
+                    "half": "var(--yellow-color)"
+                  },
+                  "alias": {
+                    "ok": "Online",
+                    "ko": "Offline"
+                  },
+                  "title_template": "[[[ return 'Host health'; ]]]",
                   "bar": {
                     "height": 12,
                     "round": 2,
