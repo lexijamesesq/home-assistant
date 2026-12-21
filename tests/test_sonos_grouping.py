@@ -109,3 +109,60 @@ class SonosGroupingTests(unittest.TestCase):
                 API + "Rec%20Room/join/Bedroom",
             ],
         )
+
+    def test_tv_detach_waits_for_standalone_bedroom_before_joining(self):
+        stale = [zone("Bedroom", "Rec Room TV")]
+        separated = [zone("Bedroom"), zone("Rec Room TV")]
+        members = ["Bathroom", "Kitchen", "Living Room", "Rec Room", "Den", "Move"]
+        snapshots = [stale, stale, [zone("Bedroom")], separated]
+        joined = []
+
+        def get(url, **kwargs):
+            if url == API + "zones":
+                if snapshots:
+                    groups = snapshots.pop(0)
+                else:
+                    groups = [zone("Bedroom", *joined), zone("Rec Room TV")]
+                return Mock(
+                    json=lambda: groups + [zone(r) for r in members if r not in joined]
+                )
+            self.commands.append(url)
+            if url != API + "Bedroom/leave":
+                self.assertFalse(snapshots)
+                joined.append(
+                    url.removeprefix(API)
+                    .removesuffix("/join/Bedroom")
+                    .replace("%20", " ")
+                )
+            return Mock(json=lambda: {"status": "success"})
+
+        self.request.side_effect = get
+        self.group_all()
+        self.assertEqual(self.commands[0], API + "Bedroom/leave")
+        self.assertEqual(len(self.commands), 7)
+        self.assertCountEqual(joined, members)
+
+    def test_tv_still_attached_stops_before_any_join(self):
+        def get(url, **kwargs):
+            if url == API + "zones":
+                return Mock(
+                    json=lambda: [
+                        zone(
+                            "Bedroom",
+                            "Rec Room TV",
+                            "Bathroom",
+                            "Kitchen",
+                            "Living Room",
+                            "Rec Room",
+                            "Den",
+                            "Move",
+                        )
+                    ]
+                )
+            self.commands.append(url)
+            return Mock(json=lambda: {"status": "success"})
+
+        self.request.side_effect = get
+        with self.assertRaisesRegex(RuntimeError, "did not confirm"):
+            self.group_all()
+        self.assertEqual(self.commands, [API + "Bedroom/leave"])

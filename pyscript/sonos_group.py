@@ -38,15 +38,20 @@ def _groups():
     return groups
 
 
-def _move(path, room, target, delay):
+def _move(room, target, delay, known_rooms):
     """Wait for discovery to confirm one change before sending another."""
+    detach = room == target
+    path = f"{room}/leave" if detach else f"{room}/join/{target}"
     if not _api_call(path):
         raise RuntimeError(f"Sonos command failed for {room}")
     for _ in range(3):
         task.sleep(delay)
         groups = _groups()
-        if groups.get(room) == target:
-            return groups
+        if not known_rooms.issubset(groups) or groups.get(room) != target:
+            continue
+        if detach and list(groups.values()).count(target) != 1:
+            continue
+        return groups
     raise RuntimeError(f"Sonos did not confirm {room} under {target}")
 
 
@@ -64,12 +69,13 @@ def sonos_group_all(coordinator_name=None, delay=2):
     if target not in rooms or not set(rooms).issubset(groups):
         raise RuntimeError("Check Sonos coordinator and main speaker discovery")
 
+    known_rooms = set(groups)
     # Detach the target only if it follows another room or includes an outsider.
     outsiders = [
         room for room in groups if room not in rooms and groups[room] == target
     ]
     if groups[target] != target or outsiders:
-        groups = _move(f"{target}/leave", target, target, delay)
+        groups = _move(target, target, delay, known_rooms)
 
     # Move followers first so their old coordinator stays available until last.
     pending = [room for room in rooms if groups.get(room) != target]
@@ -77,7 +83,7 @@ def sonos_group_all(coordinator_name=None, delay=2):
     leaders = [room for room in pending if groups.get(room) == room]
     for room in followers + leaders:
         if groups.get(room) != target:
-            groups = _move(f"{room}/join/{target}", room, target, delay)
+            groups = _move(room, target, delay, known_rooms)
 
     actual = {room for room in groups if groups[room] == target}
     if actual != set(rooms):
