@@ -1494,9 +1494,9 @@
     data:
       entity_id: '{{ states("sensor.sonos_switches_off") }}'
   id: 2ac7fd96f2274358901a321e31a22e79
-- alias: Toggle Sonos Speaker State
-  mode: restart
-  trigger:
+- id: 37f6c302f00445f8b0d34cf456d246f5
+  alias: Toggle Sonos Speaker State
+  triggers:
   - platform: state
     entity_id:
     - input_boolean.sonos_bathroom
@@ -1506,16 +1506,27 @@
     - input_boolean.sonos_living_room
     - input_boolean.sonos_rec_room
     - input_boolean.sonos_move
-  action:
-  - service: script.turn_on
-    data:
+    from:
+    - 'off'
+    - 'on'
+    to:
+    - 'on'
+    - 'off'
+  conditions:
+  - alias: Ignore switches already reflecting the reported Sonos group
+    condition: template
+    value_template: '{{ trigger.entity_id not in states(''sensor.sonos_switches_''
+      ~ trigger.to_state.state).split('','') }}'
+  actions:
+  - data:
       entity_id: "{% set switch  = trigger.to_state.entity_id %} {% if is_state(switch,
         \"on\") %}\n  script.sonos_speaker_join_group\n{% else %}\n  script.sonos_speaker_unjoin_group\n{%
         endif %}"
       variables:
         speaker: '{{ trigger.to_state.entity_id|replace("input_boolean", "media_player")
           }}'
-  id: 37f6c302f00445f8b0d34cf456d246f5
+    action: script.turn_on
+  mode: restart
 - id: 01386299ef2a414eafebd08720add5fc
   alias: Sonos - Wakeup Volume
   description: Pre-dawn volume reduction at 3 AM. Offsets main speakers, sets den/move
