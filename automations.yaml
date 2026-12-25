@@ -688,38 +688,6 @@
   - action: script.turn_on
     target:
       entity_id: script.lighting_bedroom
-- id: 95d4190e272949a2a91190afd8d5a628
-  alias: Bedroom Lights at Night - Sleep Mode Off
-  trigger:
-  - platform: state
-    entity_id: input_boolean.mode_sleep
-    to: 'off'
-  - platform: state
-    entity_id: input_boolean.virtual_sleep
-    to: 'off'
-  condition:
-  - condition: or
-    conditions:
-    - condition: state
-      entity_id: group.residents
-      state: home
-    - condition: state
-      entity_id: input_boolean.virtual_lexi
-      state: 'on'
-  - condition: state
-    entity_id:
-    - light.bedroom
-    state: 'on'
-  - condition: not
-    conditions:
-    - condition: state
-      entity_id: input_select.time_of_day_mode
-      state: Morning
-  action:
-  - action: script.turn_on
-    target:
-      entity_id:
-      - script.lighting_bedroom
 - id: aea3b2614a494bf2956e983acefe5900
   alias: Thermostat Eco When Windows Open
   description: Sets thermostats to eco when windows open for 30s, restores when closed.
@@ -3012,113 +2980,35 @@
   id: 3851b7ab38ee4ca79fff2733de14b52f
 - id: b9b90ddb31d1474798d9dd7bfca01f5d
   alias: Bedroom Dimmer Lights Sync
-  description: Sync brightness between Bedroom Dimmer (Inovelli VZW31-SN, Smart Bulb
-    Mode) and Bedroom Lights (LIFX). Only sets the OTHER entity to prevent Z-Wave
-    round-trip echo that causes brightness jumps.
+  description: Mirror settled bulb power and brightness to the Inovelli indicator.
+  use_blueprint:
+    path: lexijamesesq/room_dimmer_indicator.yaml
+    input:
+      lights: light.bedroom
+      paddle: automation.bedroom_dimmer_paddle
+      dimmer: light.bedroom_switch
+- id: 722aeb381c104a59a8160f39dc7f14e4
+  alias: Bedroom Dimmer Config Scene Toggle
   triggers:
-  - id: bedroom_brightness
-    trigger: state
-    entity_id: light.bedroom
-    attribute: brightness
-  - id: bedroom_off
-    trigger: state
-    entity_id: light.bedroom
-    to: 'off'
-  - id: bedroom_on
-    trigger: state
-    entity_id: light.bedroom
-    to: 'on'
-  - id: dimmer_brightness
-    trigger: state
-    entity_id: light.bedroom_switch
-    attribute: brightness
-  - id: dimmer_off
-    trigger: state
-    entity_id: light.bedroom_switch
-    to: 'off'
-  - id: dimmer_on
-    trigger: state
-    entity_id: light.bedroom_switch
-    to: 'on'
-  conditions:
-  - condition: template
-    value_template: '{{ trigger.from_state.state != ''unavailable'' and trigger.to_state.state
-      != ''unavailable'' }}'
-  - condition: template
-    value_template: '{{ states(''light.bedroom'') != states(''light.bedroom_switch'')
-      or (states(''light.bedroom'') == ''on'' and states(''light.bedroom_switch'')
-      == ''on'' and ((state_attr(''light.bedroom'', ''brightness'') | int(0)) - (state_attr(''light.bedroom_switch'',
-      ''brightness'') | int(0))) | abs > 3) }}'
+  - trigger: event.received
+    target:
+      entity_id: event.bedroom_dimmer_scene_003
+    options:
+      event_type:
+      - KeyPressed
   actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id:
-        - bedroom_brightness
-        - bedroom_off
-        - bedroom_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.bedroom'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.bedroom_switch
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.bedroom_switch
-          data:
-            brightness: '{{ state_attr(''light.bedroom'', ''brightness'') | int(0)
-              }}'
-    - conditions:
-      - condition: trigger
-        id:
-        - dimmer_brightness
-        - dimmer_off
-        - dimmer_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.bedroom_switch'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.bedroom
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.bedroom
-          data:
-            brightness: '{{ state_attr(''light.bedroom_switch'', ''brightness'') |
-              int(0) }}'
-  mode: restart
-- alias: Bedroom Dimmer Config Scene Toggle
-  trigger:
-  - platform: event
-    event_type: zwave_js_value_notification
-    event_data:
-      node_id: 47
-      property_key: '003'
-  action:
-    choose:
-    - conditions:
-      - '{{ trigger.event.data.value == "KeyPressed" }}'
-      sequence:
-      - service: input_select.select_next
-        data:
-          cycle: true
-        target:
-          entity_id: input_select.bedroom_scene_toggle
-      - service: script.turn_on
-        target:
-          entity_id: '{{ states("input_select.bedroom_scene_toggle") }}'
-        data:
-          variables:
-            seconds: 1
+  - action: input_select.select_next
+    data:
+      cycle: true
+    target:
+      entity_id: input_select.bedroom_scene_toggle
+  - action: script.turn_on
+    target:
+      entity_id: '{{ states("input_select.bedroom_scene_toggle") }}'
+    data:
+      variables:
+        seconds: 1
   mode: queued
-  id: 722aeb381c104a59a8160f39dc7f14e4
 - alias: Den Hallway Physical Switch On
   trigger:
   - platform: event
@@ -3174,112 +3064,35 @@
   id: dda528feb6ce4cd1a1a4a9f7a7df4456
 - id: c916853495f04c9e9681169d014dc88c
   alias: Den Dimmer Lights Sync
-  description: Sync brightness between Den Dimmer (Inovelli VZW31-SN, Smart Bulb Mode)
-    and Den Lights (LIFX). Only sets the OTHER entity to prevent Z-Wave round-trip
-    echo that causes brightness jumps.
+  description: Mirror settled bulb power and brightness to the Inovelli indicator.
+  use_blueprint:
+    path: lexijamesesq/room_dimmer_indicator.yaml
+    input:
+      lights: light.den
+      paddle: automation.den_dimmer_paddle
+      dimmer: light.den_dimmer
+- id: 32489df4ce0c45639fd72bc3d8127add
+  alias: Den Dimmer Config Scene Toggle
   triggers:
-  - id: den_brightness
-    trigger: state
-    entity_id: light.den
-    attribute: brightness
-  - id: den_off
-    trigger: state
-    entity_id: light.den
-    to: 'off'
-  - id: den_on
-    trigger: state
-    entity_id: light.den
-    to: 'on'
-  - id: dimmer_brightness
-    trigger: state
-    entity_id: light.den_dimmer
-    attribute: brightness
-  - id: dimmer_off
-    trigger: state
-    entity_id: light.den_dimmer
-    to: 'off'
-  - id: dimmer_on
-    trigger: state
-    entity_id: light.den_dimmer
-    to: 'on'
-  conditions:
-  - condition: template
-    value_template: '{{ trigger.from_state.state != ''unavailable'' and trigger.to_state.state
-      != ''unavailable'' }}'
-  - condition: template
-    value_template: '{{ states(''light.den'') != states(''light.den_dimmer'') or (states(''light.den'')
-      == ''on'' and states(''light.den_dimmer'') == ''on'' and ((state_attr(''light.den'',
-      ''brightness'') | int(0)) - (state_attr(''light.den_dimmer'', ''brightness'')
-      | int(0))) | abs > 3) }}'
+  - trigger: event.received
+    target:
+      entity_id: event.den_dimmer_scene_003
+    options:
+      event_type:
+      - KeyPressed
   actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id:
-        - den_brightness
-        - den_off
-        - den_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.den'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.den_dimmer
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.den_dimmer
-          data:
-            brightness: '{{ state_attr(''light.den'', ''brightness'') | int(0) }}'
-    - conditions:
-      - condition: trigger
-        id:
-        - dimmer_brightness
-        - dimmer_off
-        - dimmer_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.den_dimmer'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.den
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.den
-          data:
-            brightness: '{{ state_attr(''light.den_dimmer'', ''brightness'') | int(0)
-              }}'
-  mode: restart
-- alias: Den Dimmer Config Scene Toggle
-  trigger:
-  - platform: event
-    event_type: zwave_js_value_notification
-    event_data:
-      node_id: 49
-      property_key: '003'
-  action:
-    choose:
-    - conditions:
-      - '{{ trigger.event.data.value == "KeyPressed" }}'
-      sequence:
-      - service: input_select.select_next
-        data:
-          cycle: true
-        target:
-          entity_id: input_select.den_scene_toggle
-      - service: script.turn_on
-        target:
-          entity_id: '{{ states("input_select.den_scene_toggle") }}'
-        data:
-          variables:
-            seconds: 1
+  - action: input_select.select_next
+    data:
+      cycle: true
+    target:
+      entity_id: input_select.den_scene_toggle
+  - action: script.turn_on
+    target:
+      entity_id: '{{ states("input_select.den_scene_toggle") }}'
+    data:
+      variables:
+        seconds: 1
   mode: queued
-  id: 32489df4ce0c45639fd72bc3d8127add
 - id: 637d6b8ce1d8412b817799844fed9fe3
   alias: Upstairs Patio Dimmer Lights Sync
   description: Sync brightness between Upstairs Patio Dimmer (Inovelli VZW31-SN, Smart
@@ -3593,88 +3406,13 @@
       entity_id: input_button.refresh_all_lights
 - id: '1735600259809'
   alias: Studio Dimmer Lights Sync
-  description: Sync brightness between Studio Dimmer (Inovelli VZW31-SN, Smart Bulb
-    Mode) and Studio Lights (LIFX). Only sets the OTHER entity to prevent Z-Wave round-trip
-    echo that causes brightness jumps.
-  triggers:
-  - id: studio_brightness
-    trigger: state
-    entity_id: light.studio
-    attribute: brightness
-  - id: studio_off
-    trigger: state
-    entity_id: light.studio
-    to: 'off'
-  - id: studio_on
-    trigger: state
-    entity_id: light.studio
-    to: 'on'
-  - id: dimmer_brightness
-    trigger: state
-    entity_id: light.studio_dimmer
-    attribute: brightness
-  - id: dimmer_off
-    trigger: state
-    entity_id: light.studio_dimmer
-    to: 'off'
-  - id: dimmer_on
-    trigger: state
-    entity_id: light.studio_dimmer
-    to: 'on'
-  conditions:
-  - condition: template
-    value_template: '{{ trigger.from_state.state != ''unavailable'' and trigger.to_state.state
-      != ''unavailable'' }}'
-  - condition: template
-    value_template: '{{ states(''light.studio'') != states(''light.studio_dimmer'')
-      or (states(''light.studio'') == ''on'' and states(''light.studio_dimmer'') ==
-      ''on'' and ((state_attr(''light.studio'', ''brightness'') | int(0)) - (state_attr(''light.studio_dimmer'',
-      ''brightness'') | int(0))) | abs > 3) }}'
-  actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id:
-        - studio_brightness
-        - studio_off
-        - studio_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.studio'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.studio_dimmer
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.studio_dimmer
-          data:
-            brightness: '{{ state_attr(''light.studio'', ''brightness'') | int(0)
-              }}'
-    - conditions:
-      - condition: trigger
-        id:
-        - dimmer_brightness
-        - dimmer_off
-        - dimmer_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.studio_dimmer'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.studio
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.studio
-          data:
-            brightness: '{{ state_attr(''light.studio_dimmer'', ''brightness'') |
-              int(0) }}'
-  mode: restart
+  description: Mirror settled bulb power and brightness to the Inovelli indicator.
+  use_blueprint:
+    path: lexijamesesq/room_dimmer_indicator.yaml
+    input:
+      lights: light.studio
+      paddle: automation.studio_dimmer_paddle
+      dimmer: light.studio_dimmer
 - id: '1767560752032'
   alias: Notify Laundry - Dryer Completed
   description: ''
@@ -4897,3 +4635,30 @@
       data:
         percentage: 50
   mode: single
+- id: '1798241922403'
+  alias: Studio Dimmer Paddle
+  description: Use paddle events to control the room bulbs.
+  use_blueprint:
+    path: lexijamesesq/room_paddle.yaml
+    input:
+      lights: light.studio
+      up: event.studio_dimmer_scene_002
+      down: event.studio_dimmer_scene_001
+- id: '1798241981430'
+  alias: Den Dimmer Paddle
+  description: Use paddle events to control the room bulbs.
+  use_blueprint:
+    path: lexijamesesq/room_paddle.yaml
+    input:
+      lights: light.den
+      up: event.den_dimmer_scene_002
+      down: event.den_dimmer_scene_001
+- id: '1798241983579'
+  alias: Bedroom Dimmer Paddle
+  description: Use paddle events to control the room bulbs.
+  use_blueprint:
+    path: lexijamesesq/room_paddle.yaml
+    input:
+      lights: light.bedroom
+      up: event.bedroom_dimmer_scene_002
+      down: event.bedroom_dimmer_scene_001
