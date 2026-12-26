@@ -3940,8 +3940,7 @@
   alias: Alarm - Pending Response
   description: Entry window (someone opened a perimeter sensor while armed). Time-sensitive
     push with a one-tap Disarm button. (Camera snapshot + breach_camera var removed
-    2026-06-16 — UniFi Protect app is the video source.) Tablet beep/auto-navigate
-    added in the tablet step.
+    2026-06-16 — UniFi Protect app is the video source.)
   triggers:
   - trigger: state
     entity_id: alarm_control_panel.home_alarm
