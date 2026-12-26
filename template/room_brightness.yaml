@@ -1,0 +1,34 @@
+- use_blueprint:
+    path: lexijamesesq/room_brightness.yaml
+    input:
+      lights: light.den
+  name: Den Lights Brightness
+  unique_id: den_lights_brightness
+
+- use_blueprint:
+    path: lexijamesesq/room_brightness.yaml
+    input:
+      lights: light.bedroom
+  name: Bedroom Lights Brightness
+  unique_id: bedroom_lights_brightness
+
+- use_blueprint:
+    path: lexijamesesq/room_brightness.yaml
+    input:
+      lights: light.studio
+  name: Studio Lights Brightness
+  unique_id: studio_lights_brightness
+
+- use_blueprint:
+    path: lexijamesesq/room_brightness.yaml
+    input:
+      lights: light.downstairs_patio
+  name: Downstairs Patio Lights Brightness
+  unique_id: downstairs_patio_lights_brightness
+
+- use_blueprint:
+    path: lexijamesesq/room_brightness.yaml
+    input:
+      lights: light.upstairs_patio
+  name: Upstairs Patio Lights Brightness
+  unique_id: upstairs_patio_lights_brightness

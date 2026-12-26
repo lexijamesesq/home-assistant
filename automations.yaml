@@ -2568,90 +2568,13 @@
   id: 4f2f9c9c99a14949862fa60334cc0f82
 - id: 2e470db960fa421686c0904a91894653
   alias: Downstairs Patio Dimmer Lights Sync
-  description: Sync brightness between Downstairs Patio Dimmer (Inovelli VZW31-SN,
-    Smart Bulb Mode) and Downstairs Patio Lights (LIFX). Only sets the OTHER entity
-    to prevent Z-Wave round-trip echo.
-  triggers:
-  - id: patio_brightness
-    trigger: state
-    entity_id: light.downstairs_patio
-    attribute: brightness
-  - id: patio_off
-    trigger: state
-    entity_id: light.downstairs_patio
-    to: 'off'
-  - id: patio_on
-    trigger: state
-    entity_id: light.downstairs_patio
-    to: 'on'
-  - id: dimmer_brightness
-    trigger: state
-    entity_id: light.downstairs_patio_dimmer
-    attribute: brightness
-  - id: dimmer_off
-    trigger: state
-    entity_id: light.downstairs_patio_dimmer
-    to: 'off'
-  - id: dimmer_on
-    trigger: state
-    entity_id: light.downstairs_patio_dimmer
-    to: 'on'
-  conditions:
-  - condition: template
-    value_template: '{{ trigger.from_state.state != ''unavailable'' and trigger.to_state.state
-      != ''unavailable'' }}'
-  - condition: template
-    value_template: '{{ states(''light.downstairs_patio'') != states(''light.downstairs_patio_dimmer'')
-      or (states(''light.downstairs_patio'') == ''on'' and states(''light.downstairs_patio_dimmer'')
-      == ''on'' and ((state_attr(''light.downstairs_patio'', ''brightness'') | int(0))
-      - (state_attr(''light.downstairs_patio_dimmer'', ''brightness'') | int(0)))
-      | abs > 3) }}'
-  actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id:
-        - patio_brightness
-        - patio_off
-        - patio_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.downstairs_patio'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.downstairs_patio_dimmer
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.downstairs_patio_dimmer
-          data:
-            brightness: '{{ state_attr(''light.downstairs_patio'', ''brightness'')
-              | int(0) }}'
-    - conditions:
-      - condition: trigger
-        id:
-        - dimmer_brightness
-        - dimmer_off
-        - dimmer_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.downstairs_patio_dimmer'') == ''off''
-            }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.downstairs_patio
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.downstairs_patio
-          data:
-            brightness: '{{ state_attr(''light.downstairs_patio_dimmer'', ''brightness'')
-              | int(0) }}'
-  mode: restart
+  description: Mirror settled bulb power and brightness to the Inovelli indicator.
+  use_blueprint:
+    path: lexijamesesq/room_dimmer_indicator.yaml
+    input:
+      lights: light.downstairs_patio
+      paddle: automation.downstairs_patio_dimmer_paddle
+      dimmer: light.downstairs_patio_dimmer
 - alias: Downstairs Patio Physical Switch On
   trigger:
   - platform: event
@@ -3095,89 +3018,13 @@
   mode: queued
 - id: 637d6b8ce1d8412b817799844fed9fe3
   alias: Upstairs Patio Dimmer Lights Sync
-  description: Sync brightness between Upstairs Patio Dimmer (Inovelli VZW31-SN, Smart
-    Bulb Mode) and Upstairs Patio Lights (LIFX). Only sets the OTHER entity to prevent
-    Z-Wave round-trip echo.
-  triggers:
-  - id: patio_brightness
-    trigger: state
-    entity_id: light.upstairs_patio
-    attribute: brightness
-  - id: patio_off
-    trigger: state
-    entity_id: light.upstairs_patio
-    to: 'off'
-  - id: patio_on
-    trigger: state
-    entity_id: light.upstairs_patio
-    to: 'on'
-  - id: dimmer_brightness
-    trigger: state
-    entity_id: light.upstairs_patio_dimmer
-    attribute: brightness
-  - id: dimmer_off
-    trigger: state
-    entity_id: light.upstairs_patio_dimmer
-    to: 'off'
-  - id: dimmer_on
-    trigger: state
-    entity_id: light.upstairs_patio_dimmer
-    to: 'on'
-  conditions:
-  - condition: template
-    value_template: '{{ trigger.from_state.state != ''unavailable'' and trigger.to_state.state
-      != ''unavailable'' }}'
-  - condition: template
-    value_template: '{{ states(''light.upstairs_patio'') != states(''light.upstairs_patio_dimmer'')
-      or (states(''light.upstairs_patio'') == ''on'' and states(''light.upstairs_patio_dimmer'')
-      == ''on'' and ((state_attr(''light.upstairs_patio'', ''brightness'') | int(0))
-      - (state_attr(''light.upstairs_patio_dimmer'', ''brightness'') | int(0))) |
-      abs > 3) }}'
-  actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id:
-        - patio_brightness
-        - patio_off
-        - patio_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.upstairs_patio'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.upstairs_patio_dimmer
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.upstairs_patio_dimmer
-          data:
-            brightness: '{{ state_attr(''light.upstairs_patio'', ''brightness'') |
-              int(0) }}'
-    - conditions:
-      - condition: trigger
-        id:
-        - dimmer_brightness
-        - dimmer_off
-        - dimmer_on
-      sequence:
-      - if:
-        - condition: template
-          value_template: '{{ states(''light.upstairs_patio_dimmer'') == ''off'' }}'
-        then:
-        - action: light.turn_off
-          target:
-            entity_id: light.upstairs_patio
-        else:
-        - action: light.turn_on
-          target:
-            entity_id: light.upstairs_patio
-          data:
-            brightness: '{{ state_attr(''light.upstairs_patio_dimmer'', ''brightness'')
-              | int(0) }}'
-  mode: restart
+  description: Mirror settled bulb power and brightness to the Inovelli indicator.
+  use_blueprint:
+    path: lexijamesesq/room_dimmer_indicator.yaml
+    input:
+      lights: light.upstairs_patio
+      paddle: automation.upstairs_patio_dimmer_paddle
+      dimmer: light.upstairs_patio_dimmer
 - alias: Upstairs Patio Physical Switch On
   trigger:
   - platform: event
@@ -4662,3 +4509,21 @@
       lights: light.bedroom
       up: event.bedroom_dimmer_scene_002
       down: event.bedroom_dimmer_scene_001
+- id: '1798244091310'
+  alias: Downstairs Patio Dimmer Paddle
+  description: Use paddle events to control the patio bulbs.
+  use_blueprint:
+    path: lexijamesesq/room_paddle.yaml
+    input:
+      lights: light.downstairs_patio
+      up: event.downstairs_patio_dimmer_scene_002
+      down: event.downstairs_patio_dimmer_scene_001
+- id: '1798244093428'
+  alias: Upstairs Patio Dimmer Paddle
+  description: Use paddle events to control the patio bulbs.
+  use_blueprint:
+    path: lexijamesesq/room_paddle.yaml
+    input:
+      lights: light.upstairs_patio
+      up: event.upstairs_patio_dimmer_scene_002
+      down: event.upstairs_patio_dimmer_scene_001

@@ -37,6 +37,8 @@ all_lights:
     - light.upstairs_patio
     - light.upstairs_patio_string
     - light.upstairs_bathroom
+    - light.studio
+    - light.studio_overhead
     - light.studio_closet
 
 inside_lights:
@@ -70,7 +72,7 @@ outside_lights:
   entities:
     - light.downstairs_patio
     - light.downstairs_patio_string
-    - light.uptairs_patio
+    - light.upstairs_patio
     - light.upstairs_patio_string
 
 garage_lights:
