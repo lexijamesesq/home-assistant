@@ -83,9 +83,6 @@ alexa:
         - input_boolean.mode_sleep
         - media_player.living_room_apple_tv
         - media_player.rec_room_apple_tv
-        - script.scene_bedroom_alarm_dismissed
-        - script.scene_bedroom_tiles_wakeup
-        - script.scene_bedroom_neutral_low
       include_domains:
         - light
       exclude_entities:
@@ -111,9 +108,6 @@ alexa:
         - light.studio_dimmer
       exclude_entity_globs:
         - light.*_basic
-    entity_config:
-      script.scene_bedroom_alarm_dismissed:
-        display_categories: SWITCH
 
 homekit:
   - filter:
@@ -159,7 +153,10 @@ homekit:
       exclude_entities:
         - light.patio
         - light.patio_string
-        - light.downstairs_patio
+        - light.downstairs_patio_1
+        - light.downstairs_patio_2
+        - light.downstairs_patio_3
+        - light.downstairs_patio_dimmer
         - light.den_1
         - light.den_2
         - light.den_dimmer
@@ -168,7 +165,9 @@ homekit:
         - light.bedroom_2
         - light.bedroom_switch
         - light.upstairs_hallway_group
-        - light.upstairs_patio
+        - light.upstairs_patio_1
+        - light.upstairs_patio_2
+        - light.upstairs_patio_dimmer
         - light.studio_1
         - light.studio_2
         - light.studio_dimmer

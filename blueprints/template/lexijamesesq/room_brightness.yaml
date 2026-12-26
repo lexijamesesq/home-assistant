@@ -1,0 +1,38 @@
+blueprint:
+  name: Room brightness history
+  description: Capture group brightness after three seconds without a level change.
+    Keep the raw 0-255 level for trace comparisons. Off is zero and an unavailable
+    light leaves a gap. No polling or long-term statistics.
+  domain: template
+  source_url: https://github.com/lexijamesesq/home-assistant/blob/main/blueprints/template/lexijamesesq/room_brightness.yaml
+  input:
+    lights:
+      name: Room lights
+      selector:
+        entity:
+          domain: light
+triggers:
+- trigger: homeassistant
+  event: start
+- trigger: state
+  entity_id: !input lights
+  attribute: brightness
+  for:
+    seconds: 3
+- trigger: state
+  entity_id: !input lights
+  to:
+  - 'off'
+  - unavailable
+  - unknown
+variables:
+  lights: !input lights
+  level: '{{ 0 if is_state(lights, ''off'') else state_attr(lights, ''brightness'')
+    }}'
+sensor:
+- availability: '{{ has_value(lights) and level is number }}'
+  state: '{{ (level * 100 / 255) | round(1) if level is number else none }}'
+  unit_of_measurement: '%'
+  icon: mdi:brightness-6
+  attributes:
+    brightness: '{{ level }}'

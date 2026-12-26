@@ -22,6 +22,8 @@ blueprint:
       selector:
         entity:
           domain: event
+trace:
+  stored_traces: 15
 mode: restart
 variables:
   lights: !input lights

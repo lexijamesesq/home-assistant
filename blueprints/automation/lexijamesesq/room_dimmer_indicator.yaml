@@ -21,6 +21,8 @@ blueprint:
       selector:
         entity:
           domain: light
+trace:
+  stored_traces: 30
 mode: restart
 triggers:
 - trigger: state
