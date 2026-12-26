@@ -245,11 +245,15 @@ lighting_kitchen:
         ''on'') }}'
       transition: '{{ transitions.ht_playing if is_ht_playing else transitions.default
         }}'
+      early_wake: '{% set wake = state_attr(''automation.sleep_mode_ended_update_lights'',
+        ''last_triggered'') %}{{ mode_key == ''night'' and now().hour < 12 and wake
+        is not none and wake >= today_at(''00:00'') }}'
       target_brightness: '{% if is_day %}off{% elif is_sleep %}off{% elif is_ht_playing
-        %}{{ ht_playing_brightness }}{% elif mode_key == ''morning'' %}{{ brightness.nightlight
-        }}{% elif mode_key == ''night'' %}{{ ((brightness.night_ceiling - brightness.night_floor)
-        * (1.0 - curve) + brightness.night_floor) | round(0) | int }}{% else %}{{
-        brightness[mode_key] | default(brightness.nightlight) }}{% endif %}'
+        %}{{ ht_playing_brightness }}{% elif mode_key == ''morning'' or early_wake
+        %}{{ brightness.nightlight }}{% elif mode_key == ''night'' %}{{ ((brightness.night_ceiling
+        - brightness.night_floor) * (1.0 - curve) + brightness.night_floor) | round(0)
+        | int }}{% else %}{{ brightness[mode_key] | default(brightness.nightlight)
+        }}{% endif %}'
   - if:
     - '{{ target_brightness == ''off'' }}'
     then:
