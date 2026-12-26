@@ -1742,112 +1742,35 @@
     target:
       entity_id: script.sonos_volume_ramp_up
   mode: single
-- alias: Browser Mod Switch to Sonos Tab
-  trigger:
+- id: 659b94d9008148edb318969f74a96c4b
+  alias: Browser Mod Switch to Sonos Tab
+  triggers:
   - platform: state
     entity_id: sensor.sonos_group_master_state
     to: playing
-  condition:
+  conditions:
   - '{{ "google" not in state_attr(states("sensor.sonos_group_master"), "media_content_id")
     }}'
-  action:
-    service: browser_mod.navigate
+  actions:
     data:
       path: /lovelace-dashboard/sonos
       browser_id:
-      - dashboard_bedroom_hallway
-      - dashboard_downstairs_hallway
-      - dashboard_garage_entrance
       - mbp_firefox
-  id: 659b94d9008148edb318969f74a96c4b
-- alias: Browser Mod Switch to Home Tab
-  trigger:
+    action: browser_mod.navigate
+- id: 6edfcdde2368400f957b44e7412a5317
+  alias: Browser Mod Switch to Home Tab
+  triggers:
   - platform: state
     entity_id: sensor.sonos_group_master_state
     to: paused
     for:
       seconds: 10
-  action:
-    service: browser_mod.navigate
+  actions:
     data:
       path: /lovelace-dashboard/home
       browser_id:
-      - dashboard_bedroom_hallway
-      - dashboard_downstairs_hallway
-      - dashboard_garage_entrance
       - mbp_firefox
-  id: 6edfcdde2368400f957b44e7412a5317
-- alias: Browser Mod Turn Screen Off - Night
-  trigger:
-  - platform: state
-    entity_id: input_boolean.mode_sleep
-    to: 'on'
-    for:
-      minutes: 2
-  - platform: template
-    value_template: '{{ is_state("input_boolean.mode_sleep", "on") and as_timestamp(states("sensor.date")
-      + " " + states("sensor.time")) > (as_timestamp(states.input_boolean.mode_sleep.last_changed)
-      + (60 * 5)) and is_state_attr("sensor.bedroom_hallway_dashboard", "screenOn",
-      true) }}'
-    for:
-      minutes: 2
-  - platform: template
-    value_template: '{{ is_state("input_boolean.mode_sleep", "on") and as_timestamp(states("sensor.date")
-      + " " + states("sensor.time")) > (as_timestamp(states.input_boolean.mode_sleep.last_changed)
-      + (60 * 5)) and is_state_attr("sensor.downstairs_hallway_dashboard", "screenOn",
-      true) }}'
-    for:
-      minutes: 2
-  - platform: template
-    value_template: '{{ is_state("input_boolean.mode_sleep", "on") and as_timestamp(states("sensor.date")
-      + " " + states("sensor.time")) > (as_timestamp(states.input_boolean.mode_sleep.last_changed)
-      + (60 * 5)) and is_state_attr("sensor.garage_entrance_dashboard", "screenOn",
-      true) }}'
-    for:
-      minutes: 2
-  action:
-  - service: rest_command.bedroom_hallway_dashboard_sleep
-  - service: rest_command.downstairs_hallway_dashboard_sleep
-  - service: rest_command.garage_entrance_dashboard_sleep
-  id: 55553f97d8044c5ebebb915c08233d3c
-- alias: Browser Mod Turn Screen Off - Away
-  trigger:
-  - platform: state
-    entity_id: group.residents
-    to: not_home
-    for:
-      minutes: 4
-  - platform: state
-    entity_id: input_boolean.mode_guest
-    to: 'off'
-  condition:
-  - condition: state
-    entity_id: group.residents
-    state: not_home
-  - condition: state
-    entity_id: input_boolean.mode_guest
-    state: 'off'
-  action:
-  - service: rest_command.bedroom_hallway_dashboard_sleep
-  - service: rest_command.downstairs_hallway_dashboard_sleep
-  - service: rest_command.garage_entrance_dashboard_sleep
-  id: d737a35d4c6d4ae08b3c1324697cd3d9
-- alias: Browser Mod Turn Screen On
-  trigger:
-  - platform: state
-    entity_id: input_boolean.mode_sleep
-    to: 'off'
-  - platform: state
-    entity_id: group.residents
-    to: home
-  - platform: state
-    entity_id: input_boolean.mode_guest
-    to: 'on'
-  action:
-  - service: rest_command.bedroom_hallway_dashboard_wake
-  - service: rest_command.downstairs_hallway_dashboard_wake
-  - service: rest_command.garage_entrance_dashboard_wake
-  id: 1ac896481fd14a3fb633ef520a315040
+    action: browser_mod.navigate
 - id: 6e5ae7c8487448d4bcc5323c8d6008be
   alias: DateTime - Update Sunrise Starts
   triggers:
@@ -4225,26 +4148,6 @@
         push:
           thread-id: security
           interruption-level: time-sensitive
-  mode: single
-- id: '1781496323700'
-  alias: Alarm - Tablet Wake on Alert
-  description: Wakes the wall tablets when the alarm enters pending/triggered so the
-    alarm surface is lit (part of the 'house reacting' deterrence). Tablets otherwise
-    sleep normally (bedroom hallway stays dark at night). Beep + auto-navigate to
-    the Security view are a follow-up pending Fully Kiosk command-signature validation.
-  triggers:
-  - trigger: state
-    entity_id: alarm_control_panel.home_alarm
-    to:
-    - pending
-    - triggered
-  actions:
-  - action: rest_command.bedroom_hallway_dashboard_wake
-    continue_on_error: true
-  - action: rest_command.downstairs_hallway_dashboard_wake
-    continue_on_error: true
-  - action: rest_command.garage_entrance_dashboard_wake
-    continue_on_error: true
   mode: single
 - id: '1781573311502'
   alias: Alarm - TTS Announcements
