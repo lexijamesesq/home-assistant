@@ -1,0 +1,76 @@
+blueprint:
+  name: Mirror room lights on a smart bulb dimmer
+  description: Only the bulbs determine the displayed level. Wait for reports to settle
+    on either side, including a late switch report. Three brightness units cover the
+    difference between the Z-Wave and Home Assistant scales.
+  domain: automation
+  source_url: https://github.com/lexijamesesq/home-assistant/blob/main/blueprints/automation/lexijamesesq/room_dimmer_indicator.yaml
+  input:
+    lights:
+      name: Room lights
+      selector:
+        entity:
+          domain: light
+    paddle:
+      name: Room paddle automation
+      selector:
+        entity:
+          domain: automation
+    dimmer:
+      name: Dimmer in Smart Bulb Mode
+      selector:
+        entity:
+          domain: light
+mode: restart
+triggers:
+- trigger: state
+  entity_id:
+  - !input lights
+  - !input dimmer
+- trigger: state
+  entity_id: !input paddle
+  id: paddle
+  attribute: current
+actions:
+- delay:
+    milliseconds: '{{ 150 if trigger.id == ''paddle'' else 750 }}'
+- condition: numeric_state
+  entity_id: !input paddle
+  attribute: current
+  below: 1
+- variables:
+    lights: !input lights
+    dimmer: !input dimmer
+    level: '{{ state_attr(lights, ''brightness'') }}'
+    other: '{{ state_attr(dimmer, ''brightness'') }}'
+- choose:
+  - conditions:
+    - condition: state
+      entity_id: !input lights
+      state: 'off'
+    - condition: state
+      entity_id: !input dimmer
+      state: 'on'
+    sequence:
+    - action: light.turn_off
+      target:
+        entity_id: !input dimmer
+  - conditions:
+    - condition: state
+      entity_id: !input lights
+      state: 'on'
+    - condition: state
+      entity_id: !input dimmer
+      state:
+      - 'on'
+      - 'off'
+    - condition: template
+      value_template: "{{ level is number and level > 0 and\n   (is_state(dimmer,
+        'off') or other is not number or (level - other) | abs > 3) }}\n"
+    sequence:
+    - action: light.turn_on
+      target:
+        entity_id: !input dimmer
+      data:
+        brightness: '{{ level }}'
+        transition: '{{ 1 if is_state(dimmer, ''on'') else 0 }}'

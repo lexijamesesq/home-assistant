@@ -62,7 +62,7 @@ inside_lights:
     - light.den
     - light.den_cabinets
     - light.upstairs_bathroom
-    - light.studio_lights
+    - light.studio
     - light.studio_overhead
     - light.studio_closet
 
@@ -116,7 +116,7 @@ upstairs_lights:
     - light.upstairs_patio
     - light.upstairs_patio_string
     - light.upstairs_bathroom
-    - light.studio_lights
+    - light.studio
     - light.studio_overhead
     - light.studio_closet
 

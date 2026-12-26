@@ -108,6 +108,7 @@ alexa:
         - light.upstairs_patio_outlet
         - light.studio_1
         - light.studio_2
+        - light.studio_dimmer
       exclude_entity_globs:
         - light.*_basic
     entity_config:
@@ -159,12 +160,18 @@ homekit:
         - light.patio
         - light.patio_string
         - light.downstairs_patio
-        - light.den
+        - light.den_1
+        - light.den_2
+        - light.den_dimmer
         - light.den_cabinets
-        - light.bedroom
+        - light.bedroom_1
+        - light.bedroom_2
+        - light.bedroom_switch
         - light.upstairs_hallway_group
         - light.upstairs_patio
-        - light.studio
+        - light.studio_1
+        - light.studio_2
+        - light.studio_dimmer
       exclude_entity_globs:
         - light.*_basic
   - name: Front Door Lock

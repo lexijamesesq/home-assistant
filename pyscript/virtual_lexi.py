@@ -12,6 +12,7 @@ Each intent expands into occupant-state NUDGES the existing lighting system
 reacts to; the only direct light ops are the ones real Lexi performs (the
 "turn off downstairs lights" voice command, the bedroom switch).
 """
+
 import random
 import json
 import datetime as dt
@@ -27,14 +28,18 @@ NEXT_DT = "input_datetime.virtual_next_event_time"
 CURSOR = "counter.virtual_event_cursor"
 
 GROUP_DOWNSTAIRS = "group.downstairs_inside_lights"
-BEDROOM_OFF = ["light.bedroom", "light.bedroom_switch", "light.bathroom", "light.bathroom_wc_dimmer"]
+BEDROOM_OFF = ["light.bedroom", "light.bathroom", "light.bathroom_wc_dimmer"]
 # Re-asserted (after flags cleared) when the sim is interrupted, so a returning
 # resident/guest walks into a correctly-lit house (red-team C3).
 BASE_SCRIPTS = [
-    "script.lighting_kitchen", "script.lighting_living_room",
-    "script.lighting_living_room_tv", "script.lighting_rec_room_canvas",
-    "script.lighting_den", "script.lighting_den_cabinets",
-    "script.lighting_bedroom", "script.lighting_patio",
+    "script.lighting_kitchen",
+    "script.lighting_living_room",
+    "script.lighting_living_room_tv",
+    "script.lighting_rec_room_canvas",
+    "script.lighting_den",
+    "script.lighting_den_cabinets",
+    "script.lighting_bedroom",
+    "script.lighting_patio",
     "script.lighting_patio_string_lights",
 ]
 
@@ -49,11 +54,11 @@ def _ev(t, sc, desc):
 def _draw_bedtime(start, rng):
     base = dt.datetime.combine(start.date(), dt.time(0, 0))
     if rng.random() < 0.6:
-        mins = rng.uniform(20 * 60 + 15, 21 * 60 + 15)   # early 8:15-9:15
+        mins = rng.uniform(20 * 60 + 15, 21 * 60 + 15)  # early 8:15-9:15
     else:
-        mins = rng.uniform(22 * 60, 24 * 60)             # late 10:00-midnight
+        mins = rng.uniform(22 * 60, 24 * 60)  # late 10:00-midnight
     bt = base + dt.timedelta(minutes=mins)
-    if bt <= start + dt.timedelta(minutes=20):           # late start -> short evening
+    if bt <= start + dt.timedelta(minutes=20):  # late start -> short evening
         bt = start + dt.timedelta(minutes=rng.uniform(20, 40))
     return bt
 
@@ -85,7 +90,7 @@ def _expand_watch(events, cursor, bedtime, rng):
     is_movie = rng.random() < 0.5
     label = "movie" if is_movie else "show"
     total = rng.uniform(90, 150) if is_movie else rng.uniform(20, 45)
-    if rng.random() < 0.35:                       # bail: abandons partway -> den
+    if rng.random() < 0.35:  # bail: abandons partway -> den
         total *= rng.uniform(0.3, 0.7)
         end_desc = "Bored — head up to the den"
     else:
@@ -96,9 +101,11 @@ def _expand_watch(events, cursor, bedtime, rng):
         cursor = deadline
         events.append(_ev(cursor, "tv_off", "Nothing on — TV off"))
         return cursor
-    npause = rng.randint(0, 3) if is_movie else rng.randint(0, 2)   # pauses: return
+    npause = rng.randint(0, 3) if is_movie else rng.randint(0, 2)  # pauses: return
     for i, ch in enumerate(_split(total, npause + 1, rng)):
-        events.append(_ev(cursor, "tv_playing", "Watching the " + label if i == 0 else "Resume"))
+        events.append(
+            _ev(cursor, "tv_playing", "Watching the " + label if i == 0 else "Resume")
+        )
         cursor += dt.timedelta(minutes=ch)
         if cursor >= deadline:
             cursor = deadline
@@ -121,11 +128,15 @@ def _expand_den(events, cursor, bedtime, rng):
 
 
 def _expand_bed(events, bedtime, rng):
-    events.append(_ev(bedtime, "goodnight_downstairs", "Head to bed — turn off downstairs lights"))
-    t = bedtime + dt.timedelta(minutes=rng.uniform(2.5, 3.5))        # walk upstairs (~3 min)
-    events.append(_ev(t, "sleep_mode", "Reach bedroom — sleep mode (bedroom warms, bathroom on)"))
+    events.append(
+        _ev(bedtime, "goodnight_downstairs", "Head to bed — turn off downstairs lights")
+    )
+    t = bedtime + dt.timedelta(minutes=rng.uniform(2.5, 3.5))  # walk upstairs (~3 min)
+    events.append(
+        _ev(t, "sleep_mode", "Reach bedroom — sleep mode (bedroom warms, bathroom on)")
+    )
     early = (bedtime.hour * 60 + bedtime.minute) < (21 * 60 + 15)
-    lag = rng.uniform(45, 90) if early else rng.uniform(15, 30)      # inverse to bedtime
+    lag = rng.uniform(45, 90) if early else rng.uniform(15, 30)  # inverse to bedtime
     t2 = t + dt.timedelta(minutes=lag)
     events.append(_ev(t2, "lights_out", "Crawl into bed — lights out"))
     return t2
@@ -159,11 +170,17 @@ def generate_plan(start, rng):
         events = []
         bedtime = start + dt.timedelta(minutes=rng.uniform(0, 1))
         _expand_bed(events, bedtime, rng)
-        events.append(_ev(_draw_wake((start - dt.timedelta(days=1)).date(), rng), "wake", "Wake up"))
+        events.append(
+            _ev(
+                _draw_wake((start - dt.timedelta(days=1)).date(), rng),
+                "wake",
+                "Wake up",
+            )
+        )
         return _normalize(events)
     events = []
     bedtime = _draw_bedtime(start, rng)
-    cursor = start + dt.timedelta(minutes=rng.uniform(3, 12))        # settle in
+    cursor = start + dt.timedelta(minutes=rng.uniform(3, 12))  # settle in
     activity = "watch" if rng.random() < 0.7 else "den"
     guard = 0
     while cursor < bedtime - dt.timedelta(minutes=20) and guard < 12:
@@ -274,7 +291,7 @@ def _fire_one():
     if idx + 1 < len(events):
         _arm(events[idx + 1]["t"])
         return True
-    input_boolean.turn_off(entity_id=ACTIVE)   # past the terminal 'wake' event
+    input_boolean.turn_off(entity_id=ACTIVE)  # past the terminal 'wake' event
     return False
 
 
@@ -284,7 +301,7 @@ def _fire_one():
 @service
 def virtual_lexi_start(time_scale=1.0, shadow=False):
     """Generate tonight's plan as a reproducible recipe and arm event 0."""
-    input_boolean.turn_off(entity_id=SLEEP)            # defensive (stale flag)
+    input_boolean.turn_off(entity_id=SLEEP)  # defensive (stale flag)
     start = dt.datetime.now()
     scale = float(time_scale)
     seed = random.randint(1, 2000000000)
@@ -299,14 +316,29 @@ def virtual_lexi_start(time_scale=1.0, shadow=False):
         log.warning("virtual_lexi: failed to generate a valid plan")
         return
     events = _remap(base, start, scale)
-    input_text.set_value(entity_id=RECIPE, value=json.dumps(
-        {"seed": seed, "start": start.strftime(DTFMT), "scale": scale, "shadow": bool(shadow)}))
+    input_text.set_value(
+        entity_id=RECIPE,
+        value=json.dumps(
+            {
+                "seed": seed,
+                "start": start.strftime(DTFMT),
+                "scale": scale,
+                "shadow": bool(shadow),
+            }
+        ),
+    )
     counter.reset(entity_id=CURSOR)
     input_boolean.turn_on(entity_id=ACTIVE)
     _arm(events[0]["t"])
-    log.info("virtual_lexi: plan (%d events, scale=%s, shadow=%s):\n%s",
-             len(events), time_scale, shadow,
-             "\n".join(["  %s  %-22s %s" % (e["t"][11:16], e["sc"], e["desc"]) for e in events]))
+    log.info(
+        "virtual_lexi: plan (%d events, scale=%s, shadow=%s):\n%s",
+        len(events),
+        time_scale,
+        shadow,
+        "\n".join(
+            ["  %s  %-22s %s" % (e["t"][11:16], e["sc"], e["desc"]) for e in events]
+        ),
+    )
 
 
 @service
@@ -344,7 +376,7 @@ def virtual_lexi_stop():
     input_boolean.turn_off(entity_id=VHTP)
     past = (dt.datetime.now() - dt.timedelta(hours=1)).strftime(DTFMT)
     input_datetime.set_datetime(entity_id=NEXT_DT, datetime=past)
-    task.sleep(0.3)                                    # let flags settle before relight
+    task.sleep(0.3)  # let flags settle before relight
     for scr in BASE_SCRIPTS:
         script.turn_on(entity_id=scr)
     log.info("virtual_lexi: stopped — flags cleared, base lighting re-asserted")

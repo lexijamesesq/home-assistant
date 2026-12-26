@@ -1,0 +1,129 @@
+blueprint:
+  name: Inovelli Red paddle for smart bulbs
+  description: Start a single native fade on hold. On release read the bulbs and keep
+    their current brightness. A lost release ends at the limit.
+  domain: automation
+  source_url: https://github.com/lexijamesesq/home-assistant/blob/main/blueprints/automation/lexijamesesq/room_paddle.yaml
+  homeassistant:
+    min_version: 2026.7.0
+  input:
+    lights:
+      name: Room lights
+      selector:
+        entity:
+          domain: light
+    up:
+      name: Up paddle (scene 002)
+      selector:
+        entity:
+          domain: event
+    down:
+      name: Down paddle (scene 001)
+      selector:
+        entity:
+          domain: event
+mode: restart
+variables:
+  lights: !input lights
+triggers:
+- trigger: event.received
+  id: tap_up
+  target:
+    entity_id: !input up
+  options:
+    event_type:
+    - KeyPressed
+- trigger: event.received
+  id: tap_down
+  target:
+    entity_id: !input down
+  options:
+    event_type:
+    - KeyPressed
+- trigger: event.received
+  id: raise
+  target:
+    entity_id: !input up
+  options:
+    event_type:
+    - KeyHeldDown
+- trigger: event.received
+  id: lower
+  target:
+    entity_id: !input down
+  options:
+    event_type:
+    - KeyHeldDown
+actions:
+- choose:
+  - conditions:
+    - condition: trigger
+      id: tap_up
+    sequence:
+    - action: light.turn_on
+      target:
+        entity_id: !input lights
+  - conditions:
+    - condition: trigger
+      id: tap_down
+    sequence:
+    - action: light.turn_off
+      target:
+        entity_id: !input lights
+  - conditions:
+    - condition: trigger
+      id:
+      - raise
+      - lower
+    sequence:
+    - variables:
+        up: !input up
+        down: !input down
+        paddle: '{{ up if trigger.id == ''raise'' else down }}'
+        limit: '{{ 255 if trigger.id == ''raise'' else 3 }}'
+    - if:
+      - condition: trigger
+        id: raise
+      - condition: state
+        entity_id: !input lights
+        state: 'off'
+      then:
+      - action: light.turn_on
+        target:
+          entity_id: !input lights
+        data:
+          brightness: 3
+    - condition: state
+      entity_id: !input lights
+      state: 'on'
+    - variables:
+        start: '{{ state_attr(lights, ''brightness'') }}'
+    - condition: template
+      value_template: "{{ start is number and start != limit and\n   is_state_attr(paddle,
+        'event_type', 'KeyHeldDown') }}"
+    - action: light.turn_on
+      target:
+        entity_id: !input lights
+      data:
+        brightness: '{{ limit }}'
+        transition: '{{ ((limit - start) | abs / 75) | round(2) }}'
+    - wait_template: '{{ is_state_attr(paddle, ''event_type'', ''KeyReleased'') }}'
+      timeout:
+        seconds: 4
+      continue_on_timeout: false
+    - action: homeassistant.update_entity
+      target:
+        entity_id: '{{ state_attr(lights, ''entity_id'') }}'
+    - variables:
+        level: '{{ state_attr(lights, ''brightness'') }}'
+    - condition: state
+      entity_id: !input lights
+      state: 'on'
+    - condition: template
+      value_template: '{{ level is number and level > 0 and level != limit }}'
+    - action: light.turn_on
+      target:
+        entity_id: !input lights
+      data:
+        brightness: '{{ level }}'
+        transition: 0
