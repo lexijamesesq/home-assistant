@@ -760,7 +760,7 @@
   triggers:
   - trigger: numeric_state
     entity_id:
-    - sensor.august_web_front_door_battery
+    - sensor.front_door_lock_battery_level
     - sensor.august_web_garage_door_battery
     - sensor.garage_motion_battery_level
     - sensor.garage_stairs_multisensor_battery_level
@@ -924,43 +924,37 @@
 - id: 9a6811fa31cf40f380abb666e858ba42
   alias: Notify Security - Front Door Locked or Unlocked
   triggers:
-  - entity_id: lock.august_web_front_door
+  - entity_id: lock.front_door_lock
     from: locked
     to: unlocked
     trigger: state
-  - entity_id: lock.august_web_front_door
+    id: unlocked
+  - entity_id: lock.front_door_lock
     from: unlocked
     to: locked
     trigger: state
+    id: locked
   - entity_id:
-    - lock.august_web_front_door
+    - lock.front_door_lock
     from: unlocking
     to: unlocked
     trigger: state
+    id: unlocked
   - entity_id:
-    - lock.august_web_front_door
+    - lock.front_door_lock
     from: locking
     to: locked
     trigger: state
+    id: locked
   actions:
-  - wait_for_trigger:
-    - trigger: state
-      entity_id: lock.august_web_front_door
-      attribute: changed_by
-    timeout:
-      seconds: 10
-    continue_on_timeout: true
   - choose:
     - conditions:
-      - condition: template
-        value_template: '{{ trigger.to_state.state == ''unlocked'' }}'
+      - condition: trigger
+        id: unlocked
       sequence:
       - data:
           title: Condo
-          message: '{% set cb = state_attr(''lock.august_web_front_door'',''changed_by'')
-            %}{% if cb in [''Manual Lock'',''Manual Unlock''] %}The Front Door was
-            manually {{ trigger.to_state.state }}.{% else %}The Front Door was {{
-            trigger.to_state.state }} by {{ cb }}.{% endif %}'
+          message: The Front Door was unlocked.
           data:
             url: /dashboard-home/security
             push:
@@ -974,10 +968,7 @@
     default:
     - data:
         title: Condo
-        message: '{% set cb = state_attr(''lock.august_web_front_door'',''changed_by'')
-          %}{% if cb in [''Manual Lock'',''Manual Unlock''] %}The Front Door was manually
-          {{ trigger.to_state.state }}.{% else %}The Front Door was {{ trigger.to_state.state
-          }} by {{ cb }}.{% endif %}'
+        message: The Front Door was locked.
         data:
           url: /dashboard-home/security
           push:
@@ -1099,21 +1090,18 @@
   mode: queued
 - id: a958ff4f89e846b0a965ea2b614bdd57
   alias: Notify of Guest Motion Detected
-  trigger:
+  triggers:
   - platform: state
     entity_id: input_boolean.mode_guest
     to: 'on'
-  action:
+  actions:
   - delay: 00:00:02
   - data:
       title: Condo
-      message: "{%- if is_state(\"lock.august_web_front_door\", \"unlocked\") -%}\n
-        \ Guest Mode has been triggered and the front door was {% if is_state(\"sensor.august_smart_lock_pro_front_door_access_control\",
-        \"2\") %}manually unlocked.{% elif is_state(\"sensor.august_smart_lock_pro_front_door_access_control\",
-        \"4\") %}unlocked with the August app.{% elif is_state(\"sensor.august_smart_lock_pro_front_door_access_control\",
-        \"6\") %}unlocked with the keypad.{% else %}unlocked.{% endif %} Expecting
-        anyone?\n{%- else -%}\n  Guest Mode has been triggered and the front door
-        is locked. Cats? Aliens?\n{%- endif %}"
+      message: '{% set lock_state = states(''lock.front_door_lock'') %}Guest Mode
+        has been triggered. {% if lock_state == ''unlocked'' %}The front door is unlocked.
+        Expecting anyone?{% elif lock_state == ''locked'' %}The front door is locked.
+        Cats? Aliens?{% else %}Front door lock status: {{ lock_state }}.{% endif %}'
       data:
         url: /dashboard-home/security
         push:
@@ -1145,7 +1133,7 @@
   mode: queued
 - id: f886bf013ad441abbb8d33e3036794c7
   alias: Notify Security - Home Not Secure for Extended Period of Time When Away
-  trigger:
+  triggers:
   - platform: state
     entity_id: sensor.dashboard_home_state
     to: Insecure
@@ -1161,7 +1149,7 @@
     to: 'off'
     for:
       minutes: 10
-  condition:
+  conditions:
   - condition: and
     conditions:
     - condition: state
@@ -1173,12 +1161,15 @@
     - condition: state
       entity_id: input_boolean.mode_guest
       state: 'off'
-    - condition: template
-      value_template: '{{ states.lock.august_web_front_door.state != ''unknown'' }}'
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: lock.front_door_lock
+        state: unknown
     - condition: template
       value_template: '{{ states.lock.august_web_garage_door.state != ''unknown''
         }}'
-  action:
+  actions:
   - data:
       title: Condo
       message: The condo has not been secure for 10 minutes.
@@ -2067,22 +2058,22 @@
     data:
       option: peak
   id: 68e0e7717b8048bf8c1b6fa5c03220f9
-- alias: Lock Front Door When Away or Asleep
-  trigger:
+- id: 8ae9b10345be428a853c8748193b37ce
+  alias: Lock Front Door When Away or Asleep
+  triggers:
   - platform: state
     entity_id: input_boolean.mode_sleep
     to: 'on'
   - platform: state
     entity_id: group.residents
     to: not_home
-  condition:
+  conditions:
   - condition: state
-    entity_id: lock.august_web_front_door
+    entity_id: lock.front_door_lock
     state: unlocked
-  action:
-  - service: lock.lock
-    entity_id: lock.august_web_front_door
-  id: 8ae9b10345be428a853c8748193b37ce
+  actions:
+  - entity_id: lock.front_door_lock
+    action: lock.lock
 - alias: Lock Garage Door When Away or Asleep
   trigger:
   - platform: state
@@ -3434,7 +3425,7 @@
       action: LOCK_FRONT_DOOR
   actions:
   - target:
-      entity_id: lock.august_smart_lock_pro_3rd_gen
+      entity_id: lock.front_door_lock
     action: lock.lock
   mode: single
 - id: '1775416117940'

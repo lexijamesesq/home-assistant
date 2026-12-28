@@ -57,13 +57,13 @@
     - name: "Home State"
       unique_id: dashboard_home_state
       state: >-
-        {% if states.binary_sensor.garage_actual.state == 'off' and states.lock.august_web_front_door.state == 'locked' and states.lock.august_web_garage_door.state == 'locked' and states.group.all_doors.state == 'off' and states.group.all_windows.state == 'off' %}
+        {% if states.binary_sensor.garage_actual.state == 'off' and is_state('lock.front_door_lock', 'locked') and states.lock.august_web_garage_door.state == 'locked' and states.group.all_doors.state == 'off' and states.group.all_windows.state == 'off' %}
           Secure
         {% else %}
           Insecure
         {% endif %}
       icon: >-
-        {% if states.binary_sensor.garage_actual.state == 'off' and states.lock.august_web_front_door.state == 'locked' and states.lock.august_web_garage_door.state == 'locked' and states.group.all_doors.state == 'off' and states.group.all_windows.state == 'off' %}
+        {% if states.binary_sensor.garage_actual.state == 'off' and is_state('lock.front_door_lock', 'locked') and states.lock.august_web_garage_door.state == 'locked' and states.group.all_doors.state == 'off' and states.group.all_windows.state == 'off' %}
           mdi:shield-lock
         {% else %}
           mdi:shield-lock-open
@@ -210,7 +210,7 @@
 
         {% if num == 2 %}
           Front Door and Garage Door are unlocked.
-        {% elif num ==1 and is_state("lock.august_web_front_door", "unlocked") %}
+        {% elif num ==1 and is_state("lock.front_door_lock", "unlocked") %}
           Front Door is unlocked.
         {% elif num ==1 and is_state("lock.august_web_garage_door", "unlocked") %}
           Garage Door is unlocked.
