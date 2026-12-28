@@ -88,7 +88,7 @@ card:
                 - card: custom:button-card
                   cardOptions:
                     template: security
-                    entity: lock.august_web_front_door
+                    entity: lock.front_door_lock
                     name: Front
                     icon: >
                       [[[

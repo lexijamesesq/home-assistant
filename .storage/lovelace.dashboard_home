@@ -1684,7 +1684,7 @@
                 },
                 {
                   "type": "tile",
-                  "entity": "lock.august_web_front_door",
+                  "entity": "lock.front_door_lock",
                   "icon_tap_action": {
                     "action": "toggle"
                   },
@@ -2719,7 +2719,7 @@
                     },
                     {
                       "condition": "numeric_state",
-                      "entity": "sensor.august_web_front_door_battery",
+                      "entity": "sensor.front_door_lock_battery_level",
                       "above": 50
                     },
                     {

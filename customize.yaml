@@ -14,12 +14,6 @@ binary_sensor.garage_motion_sensor:
   device_class: motion
 binary_sensor.garage_stairs_motion_sensor:
   device_class: motion
-sensor.august_smart_lock_pro_front_door_alarm_level:
-  hidden: true
-sensor.august_smart_lock_pro_front_door_alarm_type:
-  hidden: true
-sensor.august_smart_lock_pro_front_door_sourcenodeid:
-  hidden: true
 sensor.august_smart_lock_pro_garage_door_alarm_level:
   hidden: true
 sensor.august_smart_lock_pro_garage_door_alarm_type:

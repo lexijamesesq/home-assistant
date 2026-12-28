@@ -191,7 +191,7 @@ laundry_door_sensor:
 all_locks:
   all: true
   entities:
-    - lock.august_web_front_door
+    - lock.front_door_lock
     - lock.august_web_garage_door
 
 all_doors:
