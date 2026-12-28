@@ -174,7 +174,7 @@ homekit:
     mode: accessory
     filter:
       include_entities:
-        - lock.august_web_front_door
+        - lock.front_door_lock
   - name: Garage Door Lock
     port: 51134
     mode: accessory
