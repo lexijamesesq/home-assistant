@@ -111,68 +111,64 @@ alexa:
 
 homekit:
   - filter:
-      include_domains:
-        - climate
-        - light
+      # Keep new devices private until selected for Apple Home.
       include_entities:
+        - binary_sensor.bedroom_closet_trisensor_sensor
         - binary_sensor.bedroom_windows
         - binary_sensor.den_door
-        - binary_sensor.den_windows
-        - binary_sensor.front_door
-        - binary_sensor.garage_door
-        - binary_sensor.studio_windows
-        - binary_sensor.kitchen_windows
-        - binary_sensor.living_room_windows
-        - binary_sensor.patio_door
-        - binary_sensor.rec_room_windows
         - binary_sensor.den_multisensor_sensor
-        - binary_sensor.bedroom_closet_trisensor_sensor
+        - binary_sensor.den_windows
         - binary_sensor.downstairs_hallway_trisensor_sensor
+        - binary_sensor.front_door
         - binary_sensor.front_door_motion
+        - binary_sensor.garage_door
         - binary_sensor.garage_motion_sensor
         - binary_sensor.garage_stairs_multisensor_sensor
+        - binary_sensor.kitchen_windows
         - binary_sensor.living_room_motion_sensor
+        - binary_sensor.living_room_windows
         - binary_sensor.main_stairs_multisensor_sensor
+        - binary_sensor.patio_door
+        - binary_sensor.rec_room_windows
+        - binary_sensor.studio_windows
         - binary_sensor.upstairs_hallway_motion_sensor
-        - fan.bedroom
-        - fan.kitchen
+        - climate.downstairs
+        - climate.upstairs
         - input_boolean.mode_guest
         - input_boolean.mode_home_theater
         - input_boolean.mode_sleep
+        - light.bathroom
+        - light.bathroom_wc_dimmer
+        - light.bedroom
+        - light.bedroom_closet
+        - light.bedroom_hallway
+        - light.den
+        - light.den_cabinet_1
+        - light.den_cabinet_2
+        - light.den_hallway
+        - light.downstairs_bathroom
+        - light.downstairs_hallway
+        - light.downstairs_patio
+        - light.downstairs_patio_string
+        - light.garage
+        - light.garage_stairs
+        - light.kitchen
+        - light.laundry
+        - light.living_room
+        - light.living_room_tv
+        - light.main_stairs
+        - light.rec_room
+        - light.rec_room_canvas
+        - light.studio
+        - light.studio_closet
+        - light.studio_overhead
+        - light.upstairs_bathroom
+        - light.upstairs_hallway
+        - light.upstairs_patio
+        - light.upstairs_patio_string
         - remote.living_room_apple_tv
-        - sensor.bedroom_nitrogen_dioxide
-        - sensor.bedroom_pm_10
-        - sensor.bedroom_pm_2_5
-        - sensor.bedroom_volatile_organic_compounds
-        - sensor.kitchen_nitrogen_dioxide
-        - sensor.kitchen_pm_10
-        - sensor.kitchen_pm_2_5
-        - sensor.kitchen_volatile_organic_compounds
-        - sensor.downstairs_thermostat_humidity
-        - sensor.upstairs_thermostat_humidity
-      exclude_entities:
-        - light.patio
-        - light.patio_string
-        - light.downstairs_patio_1
-        - light.downstairs_patio_2
-        - light.downstairs_patio_3
-        - light.downstairs_patio_dimmer
-        - light.den_1
-        - light.den_2
-        - light.den_dimmer
-        - light.den_cabinets
-        - light.bedroom_1
-        - light.bedroom_2
-        - light.bedroom_switch
-        - light.upstairs_hallway_group
-        - light.upstairs_patio_1
-        - light.upstairs_patio_2
-        - light.upstairs_patio_dimmer
-        - light.studio_1
-        - light.studio_2
-        - light.studio_dimmer
-      exclude_entity_globs:
-        - light.*_basic
+        - sensor.downstairs_humidity
+        - sensor.upstairs_humidity
   - name: Front Door Lock
     port: 51742
     mode: accessory
