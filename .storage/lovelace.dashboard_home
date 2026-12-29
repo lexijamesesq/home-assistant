@@ -1655,7 +1655,8 @@
                       "entity": "binary_sensor.garage_door",
                       "state": "on"
                     }
-                  ]
+                  ],
+                  "name": "Garage Door"
                 },
                 {
                   "type": "tile",
@@ -1680,7 +1681,8 @@
                       "entity": "binary_sensor.front_door",
                       "state": "on"
                     }
-                  ]
+                  ],
+                  "name": "Front Door"
                 },
                 {
                   "type": "tile",
@@ -1698,11 +1700,13 @@
                 },
                 {
                   "type": "tile",
-                  "entity": "binary_sensor.patio_door"
+                  "entity": "binary_sensor.patio_door",
+                  "name": "Patio Door"
                 },
                 {
                   "type": "tile",
-                  "entity": "binary_sensor.den_door"
+                  "entity": "binary_sensor.den_door",
+                  "name": "Den Door"
                 }
               ]
             },
@@ -1958,6 +1962,7 @@
                   "heading": "Black Pearl"
                 },
                 {
+                  "color": "none",
                   "type": "entities",
                   "show_header_toggle": false,
                   "entities": [
@@ -2005,16 +2010,8 @@
                       "type": "custom:multiple-entity-row",
                       "name": "Power",
                       "show_state": true
-                    },
-                    {
-                      "entity": "sensor.sabnzbd_queue_count",
-                      "type": "custom:multiple-entity-row",
-                      "name": "Downloads",
-                      "icon": "mdi:progress-download",
-                      "show_state": true
                     }
-                  ],
-                  "state_color": false
+                  ]
                 },
                 {
                   "type": "custom:uptime-card",
