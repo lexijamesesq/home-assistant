@@ -8,9 +8,10 @@
 # - the same as the default branch: already applied, nothing to do;
 # - the same as the commit the Pi was on: brought in, or removed if the default
 #   branch stopped tracking it and it is not now ignored;
-# - different from both: the Pi changed it, or only the Pi has it. If the default
-#   branch has a version, the sync stops before changing anything; if not, the
-#   Pi's copy stays on disk, untracked.
+# - different from both: keep it if a clean three-way comparison produces the
+#   exact bytes already on the Pi, proving no upstream edit needs to be written.
+#   Otherwise, stop before changing anything if the default branch has a version;
+#   if not, keep the Pi's copy untracked.
 # The commit the Pi was on is recorded before anything moves, so a rerun after an
 # interruption finishes the same sync. It stops if the Pi holds commits that are
 # not on the default branch, because a change made on the Pi waits uncommitted
@@ -62,7 +63,27 @@ blob() { git rev-parse --quiet --verify "$1:$2" 2>/dev/null || echo absent; }
 on_disk() {
 	if [[ -L "$1" || -f "$1" ]]; then git hash-object -- "$1"; else echo absent; fi
 }
-# applied | apply | pi-changed | pi-kept for one changed path.
+
+# A comparison only: never install a merge result in a locally edited file.
+includes_upstream() {
+	local path="$1" old_entry new_entry mode
+	[[ -f "$path" && ! -L "$path" ]] || return 1
+	old_entry="$(git ls-tree "$old" -- ":(literal)$path")" &&
+		new_entry="$(git ls-tree "$new" -- ":(literal)$path")" || return 1
+	mode="${old_entry%% *}"
+	[[ "$mode" == "${new_entry%% *}" ]] || return 1
+	case "$mode" in
+	100644) [[ ! -x "$path" ]] || return 1 ;;
+	100755) [[ -x "$path" ]] || return 1 ;;
+	*) return 1 ;;
+	esac
+	git cat-file blob "$old:$path" >"$work/before" &&
+		git cat-file blob "$new:$path" >"$work/upstream" &&
+		git merge-file -p -- "$path" "$work/before" "$work/upstream" >"$work/compare" &&
+		cmp -s -- "$path" "$work/compare"
+}
+
+# applied | apply | applied-with-live-edits | pi-changed | pi-kept
 state() {
 	local disk was now
 	disk="$(on_disk "$1")"
@@ -72,6 +93,8 @@ state() {
 		echo applied
 	elif [[ "$disk" == "$was" ]]; then
 		echo apply
+	elif includes_upstream "$1"; then
+		echo applied-with-live-edits
 	elif [[ "$now" != absent ]]; then
 		echo pi-changed
 	else
@@ -96,11 +119,15 @@ echo "pi-sync: ${old:0:12} -> ${new:0:12} on $branch"
 # Bring in everything the default branch has first, .gitignore included, so a
 # file it stopped tracking is judged against its own ignore rules.
 while IFS= read -r path; do
-	if [[ "$(blob "$new" "$path")" != absent && "$(state "$path")" == apply ]]; then
+	[[ "$(blob "$new" "$path")" != absent ]] || continue
+	case "$(state "$path")" in
+	apply)
 		git checkout --quiet -- "$path"
 		echo "  updated  $path"
 		echo "$path" >>"$work/applied"
-	fi
+		;;
+	applied-with-live-edits) echo "  kept, upstream already present with local edits  $path" ;;
+	esac
 done <"$work/changed"
 while IFS= read -r path; do
 	[[ "$(blob "$new" "$path")" == absent ]] || continue

@@ -147,6 +147,54 @@ class PiSyncTests(unittest.TestCase):
         self.assertEqual(self.git(self.pi, "rev-parse", "HEAD").strip(), old)
         self.assertEqual((self.pi / "automations.yaml").read_text(), "- id: pi\n")
 
+    def test_keeps_exact_live_bytes_when_the_upstream_edit_is_already_present(self):
+        live = "a: 2\n\n# unrelated setting\nb: local\n"
+        old = self.upstream(
+            lambda: self.write(
+                self.work, "scripts.yaml", "a: 1\n\n# unrelated setting\nb: base\n"
+            )
+        )
+        self.git(self.pi, "pull", "--quiet", "--ff-only")
+        self.assertEqual(self.git(self.pi, "rev-parse", "HEAD").strip(), old)
+        self.write(self.pi, "scripts.yaml", live)
+        new = self.upstream(
+            lambda: self.write(
+                self.work, "scripts.yaml", "a: 2\n\n# unrelated setting\nb: base\n"
+            )
+        )
+
+        result = self.sync()
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git(self.pi, "rev-parse", "HEAD").strip(), new)
+        self.assertEqual((self.pi / "scripts.yaml").read_text(), live)
+        self.assertEqual(
+            self.git(self.pi, "status", "--porcelain").strip(), "M scripts.yaml"
+        )
+        self.assertNotIn("reload or restart", result.stdout)
+
+    def test_does_not_write_a_merge_into_a_locally_changed_file(self):
+        live = "a: 1\n\n# unrelated setting\nb: local\n"
+        old = self.upstream(
+            lambda: self.write(
+                self.work, "scripts.yaml", "a: 1\n\n# unrelated setting\nb: base\n"
+            )
+        )
+        self.git(self.pi, "pull", "--quiet", "--ff-only")
+        self.write(self.pi, "scripts.yaml", live)
+        self.upstream(
+            lambda: self.write(
+                self.work, "scripts.yaml", "a: 2\n\n# unrelated setting\nb: base\n"
+            )
+        )
+
+        result = self.sync()
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("scripts.yaml", result.stderr)
+        self.assertEqual(self.git(self.pi, "rev-parse", "HEAD").strip(), old)
+        self.assertEqual((self.pi / "scripts.yaml").read_text(), live)
+
     def test_stops_when_the_default_branch_starts_tracking_a_file_only_the_pi_has(self):
         self.write(self.work, ".gitignore", "json/*.json\nsecrets.yaml\n")
         self.git(self.work, "add", ".gitignore")
