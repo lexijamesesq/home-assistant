@@ -104,6 +104,10 @@ while Home Assistant disables an invalid automation as it loads.
 
 ### Conventions
 
+- For behavior changes, read [the design notes](docs/architecture.md) and
+  trace the affected room or device through the current configuration. The
+  project pointers in the front matter of `CLAUDE.md` lead maintainers to
+  the project overview, the relevant area and its decisions.
 - Change the house's configuration on the Pi, through Home Assistant's UI or
   its MCP server, or in files over SSH, then record it from the Pi. Tooling and
   CI changes can be made from a clone; they reach the Pi only when its checkout

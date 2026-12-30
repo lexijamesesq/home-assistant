@@ -2,6 +2,14 @@
 
 Personal [Home Assistant](https://home-assistant.io/) configuration.
 
+## Design notes
+
+- [How the house reacts to a change](docs/architecture.md) follows one sunset
+  from a scheduled time to two rooms that respond differently. It also shows
+  where a small Python service earns its place.
+- [A wall dimmer that follows smart bulbs](docs/smart-bulb-dimmer.md) pairs two
+  reusable blueprints so a late brightness report cannot undo a fade.
+
 ## Platform
 
 | | |
