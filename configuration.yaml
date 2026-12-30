@@ -258,3 +258,9 @@ alarm_control_panel:
 pyscript:
   global:
     sonos_api_url: !secret sonos_api_url
+
+# Sonos
+# Retry known rooms when discovery misses a returning speaker.
+sonos:
+  media_player:
+    hosts: !secret sonos_hosts
