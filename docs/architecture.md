@@ -88,3 +88,31 @@ compare the trigger, the script's chosen target and the light's report.
 
 For the same distinction between a command and a report at a wall switch,
 see [A wall dimmer that follows smart bulbs](smart-bulb-dimmer.md).
+
+## Leave a decision another maintainer can check
+
+Someone reading a trace can see that the kitchen automation skipped a
+brightness update. What they cannot see is why that matters to the person
+in the room. This is especially easy to lose when a new AI session takes
+over a change.
+
+Try writing down one interaction before editing the automation.
+
+| Question | Example |
+| --- | --- |
+| What did the person ask for? | Leave the kitchen dark after a manual off during the evening ramp. |
+| Which change can act? | A curve tick may adjust a lit kitchen. A new phase gets its own decision. |
+| How could a plausible edit break it? | Moving the on-state check to the top of the automation would also block the first Sunset turn-on. |
+| How would you catch that? | Exercise both triggers with the light off. Compare the trace and the device report for each. |
+
+Record what you observed separately from what you inferred. An action
+trace can show the requested level even when the bulb never reported it.
+Leave the next maintainer the relevant configuration, the test result,
+any untested cases and a way to undo the change.
+
+Using AI to maintain a rule and asking a model to make a decision in a
+room are separate choices. For a runtime model, decide which actions it
+may request and what happens when its response is late, missing or wrong.
+For instance, a model could suggest a color palette while Home Assistant
+still checks whether the room should be lit. Try the suggestion with
+device actions disconnected before giving it control.
