@@ -306,6 +306,8 @@
 # Trigger-based: re-evaluates every 5 min and on mode changes.
 # Outputs 0.0 (ceiling brightness) to 1.0 (floor brightness)
 # during Night mode. Static 0.0 for all other modes.
+# After midnight the helpers can already describe the next evening.
+# Night before local noon stays at the floor, even during helper refresh.
 # ──────────────────────────────────────────────
 - trigger:
     - trigger: time_pattern
@@ -322,6 +324,8 @@
         {% set mode = states('input_select.time_of_day_mode') | lower %}
         {% if mode != 'night' %}
           0.0
+        {% elif now().hour < 12 %}
+          1.0
         {% else %}
           {% set start = state_attr('input_datetime.sunset_ends', 'timestamp') | float(0) %}
           {% set end = state_attr('input_datetime.prefer_lighting_low_time', 'timestamp') | float(0) %}
@@ -337,8 +341,9 @@
           {% endif %}
         {% endif %}
       availability: >-
-        {{ has_value('input_datetime.sunset_ends') and
-           has_value('input_datetime.prefer_lighting_low_time') }}
+        {{ (is_state('input_select.time_of_day_mode', 'Night') and now().hour < 12) or
+           (has_value('input_datetime.sunset_ends') and
+            has_value('input_datetime.prefer_lighting_low_time')) }}
 
 # ──────────────────────────────────────────────
 # Group 3: Sonos grouping sensors

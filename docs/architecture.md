@@ -54,12 +54,12 @@ The kitchen and living room follow the curve while lit. A hallway samples
 it on demand. One change to the schedule reaches all three without a master
 script sending a list of brightness commands.
 
-**A trap at midnight.** The calendar can advance while the same evening
-continues. In this implementation, replacing both endpoints with the next
-evening's times can reset the curve to 0 during Night. That tells every lit
-room to return to its ceiling. When adapting the curve, keep a finished
-evening at 1 until Morning. Test a restart after midnight and refresh the
-two timestamps in both orders. A normal evening test misses this failure.
+**After midnight.** The calendar can advance while the same evening
+continues. During Night before local noon, the curve stays at 1 even if
+the timestamps are missing or already describe the next evening. Morning
+ends that hold. This rule assumes dimming ends before midnight and Morning
+begins before noon. If you adapt the schedule, test a restart after midnight
+and refresh the two timestamps in both orders.
 
 ## Pick the smallest useful component
 
