@@ -358,6 +358,9 @@
 
     - name: "Sonos Group Master - State"
       unique_id: sonos_group_master_state
+      availability: >-
+        {% set master = states('sensor.sonos_group_master') %}
+        {{ master.startswith('media_player.sonos_') and states(master) in ['playing', 'paused', 'idle'] }}
       state: >-
         {%- set master = states('sensor.sonos_group_master') -%}
         {{- 'playing' if is_state(master, 'playing') else 'paused' -}}

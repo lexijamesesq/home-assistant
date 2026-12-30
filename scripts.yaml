@@ -117,109 +117,68 @@ sonos_speaker_unjoin_group:
       room: '{{ state_attr(speaker, ''friendly_name'') }}'
 sonos_volume_ramp_up:
   alias: Sonos Volume Ramp Up
-  description: Gradually increase all speakers to target volume over 5 minutes when
-    playback starts.
-  mode: queued
+  description: Raise available speakers toward their targets by one percentage point
+    per minute for up to five minutes while playing.
+  mode: restart
   variables:
+    rooms:
+    - kitchen
+    - living_room
+    - rec_room
+    - bedroom
+    - bathroom
+    - den
+    - move
     increment: 0.01
   sequence:
   - repeat:
       while:
-      - condition: or
-        conditions:
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_kitchen'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_kitchen_volume'') | float }}'
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_living_room'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_living_room_volume'') | float
-            }}'
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_rec_room'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_rec_room_volume'') | float
-            }}'
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_bedroom'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_bedroom_volume'') | float }}'
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_bathroom'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_bathroom_volume'') | float
-            }}'
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_den'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_den_volume'') | float }}'
-        - condition: template
-          value_template: '{{ state_attr(''media_player.sonos_move'', ''volume_level'')
-            | default(0) < states(''input_number.sonos_move_volume'') | float }}'
-      - condition: template
-        value_template: '{{ is_state(''sensor.sonos_group_master_state'', ''playing'')
-          and repeat.index <= 5 }}'
+      - condition: state
+        entity_id: sensor.sonos_group_master_state
+        state: playing
+      - condition: state
+        entity_id: input_boolean.mode_sleep
+        state: 'off'
+      - '{{ repeat.index <= 5 }}'
+      - "{% set pending = namespace(found=false) %}\n{% for room in rooms %}\n  {%
+        set player = 'media_player.sonos_' ~ room %}\n  {% set level = state_attr(player,
+        'volume_level') %}\n  {% set target = states('input_number.sonos_' ~ room
+        ~ '_volume') | float(none) %}\n  {% if has_value(player) and level is number
+        and target is number and level < target %}\n    {% set pending.found = true
+        %}\n  {% endif %}\n{% endfor %}\n{{ pending.found }}"
       sequence:
-      - delay: 00:01:00
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_kitchen
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_kitchen'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_kitchen'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_kitchen_volume'')
-            | float else states(''input_number.sonos_kitchen_volume'') | float }}'
-        continue_on_error: true
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_living_room
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_living_room'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_living_room'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_living_room_volume'')
-            | float else states(''input_number.sonos_living_room_volume'') | float
-            }}'
-        continue_on_error: true
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_rec_room
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_rec_room'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_rec_room'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_rec_room_volume'')
-            | float else states(''input_number.sonos_rec_room_volume'') | float }}'
-        continue_on_error: true
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_bedroom
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_bedroom'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_bedroom'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_bedroom_volume'')
-            | float else states(''input_number.sonos_bedroom_volume'') | float }}'
-        continue_on_error: true
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_bathroom
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_bathroom'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_bathroom'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_bathroom_volume'')
-            | float else states(''input_number.sonos_bathroom_volume'') | float }}'
-        continue_on_error: true
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_den
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_den'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_den'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_den_volume'')
-            | float else states(''input_number.sonos_den_volume'') | float }}'
-        continue_on_error: true
-      - action: media_player.volume_set
-        target:
-          entity_id: media_player.sonos_move
-        data:
-          volume_level: '{{ (state_attr(''media_player.sonos_move'', ''volume_level'')
-            | default(0) + increment) | round(2, ''floor'') if state_attr(''media_player.sonos_move'',
-            ''volume_level'') | default(0) < states(''input_number.sonos_move_volume'')
-            | float else states(''input_number.sonos_move_volume'') | float }}'
-        continue_on_error: true
+      - wait_template: '{{ not is_state(''sensor.sonos_group_master_state'', ''playing'')
+          or not is_state(''input_boolean.mode_sleep'', ''off'') }}'
+        timeout: 00:01:00
+      - if:
+        - '{{ wait.completed }}'
+        then:
+        - stop: Playback stopped or sleep mode changed
+      - repeat:
+          for_each: '{{ rooms }}'
+          sequence:
+          - variables:
+              player: '{{ ''media_player.sonos_'' ~ repeat.item }}'
+              level: '{{ state_attr(player, ''volume_level'') }}'
+              target_level: '{{ states(''input_number.sonos_'' ~ repeat.item ~ ''_volume'')
+                | float(none) }}'
+          - if:
+            - condition: state
+              entity_id: sensor.sonos_group_master_state
+              state: playing
+            - condition: state
+              entity_id: input_boolean.mode_sleep
+              state: 'off'
+            - '{{ has_value(player) and level is number and target_level is number
+              and level < target_level }}'
+            then:
+            - action: media_player.volume_set
+              target:
+                entity_id: '{{ player }}'
+              data:
+                volume_level: '{{ [(level + increment) | round(2), target_level] |
+                  min }}'
+              continue_on_error: true
 lighting_kitchen:
   alias: Lighting - Kitchen
   icon: mdi:lightbulb

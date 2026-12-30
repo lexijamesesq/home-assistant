@@ -1406,54 +1406,69 @@
   mode: single
 - id: 88c9d5e9e5fb4907a6b437fd69d42d0e
   alias: Set Sonos Group Master Input Select
-  trigger:
+  triggers:
   - platform: state
     entity_id: sensor.sonos_group_master
   - platform: homeassistant
     event: start
-  condition:
-  - condition: template
-    value_template: '{{ states.sensor.sonos_group_master.state != '''' }}'
-  action:
+  conditions:
+  - '{{ option | trim != '''' and has_value(master) }}'
+  actions:
   - data:
       entity_id: input_select.master_sonos
-      option: "{% set master = states('sensor.sonos_group_master') %} {% if 'media_player.sonos_kitchen'
-        in master %}\n  Kitchen\n{% elif 'media_player.sonos_living_room' in master
-        %}\n  Living Room\n{% elif 'media_player.sonos_rec_room_tv' in master %}\n
-        \ Rec Room TV\n{% elif 'media_player.sonos_rec_room' in master %}\n  Rec Room\n{%
-        elif 'media_player.sonos_bedroom' in master %}\n  Bedroom\n{% elif 'media_player.sonos_bathroom'
-        in master %}\n  Bathroom\n{% elif 'media_player.sonos_den' in master %}\n
-        \ Den\n{% elif 'media_player.sonos_move' in master %}\n  Move\n{% else %}\n
-        \ Unknown\n{% endif %}"
+      option: '{{ option | trim }}'
     action: input_select.select_option
-- alias: Set Sonos Switches On
-  mode: restart
-  trigger:
+  variables:
+    master: '{% set selected = states(''sensor.sonos_group_master'') %}
+
+      {% set members = state_attr(selected, ''group_members'') if has_value(selected)
+      else [] %}
+
+      {{ members[0] if trigger is defined and trigger.platform == ''homeassistant''
+      and members else selected }}'
+    option: "{% for room in state_attr('input_select.master_sonos', 'options') or
+      [] %}\n  {% if master == 'media_player.sonos_' ~ (room | slugify) %}{{ room
+      }}{% endif %}\n{% endfor %}"
+- id: 6f0ec1f5f7b64531afb259b15464b983
+  alias: Set Sonos Switches On
+  triggers:
   - platform: state
     entity_id: sensor.sonos_switches_on
   - platform: homeassistant
     event: start
-  condition:
-  - '{{ states("sensor.sonos_switches_on") != "" }}'
-  action:
-  - service: input_boolean.turn_on
-    data:
-      entity_id: '{{ states("sensor.sonos_switches_on") }}'
-  id: 6f0ec1f5f7b64531afb259b15464b983
-- alias: Set Sonos Switches Off
+  conditions:
+  - '{{ switches | reject(''in'', valid_switches) | list | count == 0 and switches
+    | count > 0 }}'
+  actions:
+  - data:
+      entity_id: '{{ switches }}'
+    action: input_boolean.turn_on
   mode: restart
-  trigger:
+  variables:
+    switches: '{{ states(''sensor.sonos_switches_on'').split('','') }}'
+    valid_switches: "{{ (state_attr('group.sonos_players', 'entity_id') or [])\n   |
+      map('replace', 'media_player.', 'input_boolean.')\n   | select('has_value')
+      | list }}"
+- id: 2ac7fd96f2274358901a321e31a22e79
+  alias: Set Sonos Switches Off
+  triggers:
   - platform: state
     entity_id: sensor.sonos_switches_off
   - platform: homeassistant
     event: start
-  condition:
-  - '{{ states("sensor.sonos_switches_off") != "" }}'
-  action:
-  - service: input_boolean.turn_off
-    data:
-      entity_id: '{{ states("sensor.sonos_switches_off") }}'
-  id: 2ac7fd96f2274358901a321e31a22e79
+  conditions:
+  - '{{ switches | reject(''in'', valid_switches) | list | count == 0 and switches
+    | count > 0 }}'
+  actions:
+  - data:
+      entity_id: '{{ switches }}'
+    action: input_boolean.turn_off
+  mode: restart
+  variables:
+    switches: '{{ states(''sensor.sonos_switches_off'').split('','') }}'
+    valid_switches: "{{ (state_attr('group.sonos_players', 'entity_id') or [])\n   |
+      map('replace', 'media_player.', 'input_boolean.')\n   | select('has_value')
+      | list }}"
 - id: 37f6c302f00445f8b0d34cf456d246f5
   alias: Toggle Sonos Speaker State
   triggers:
@@ -1473,6 +1488,8 @@
     - 'on'
     - 'off'
   conditions:
+  - '{{ has_value(''sensor.sonos_switches_on'') and has_value(''sensor.sonos_switches_off'')
+    }}'
   - alias: Ignore switches already reflecting the reported Sonos group
     condition: template
     value_template: '{{ trigger.entity_id not in states(''sensor.sonos_switches_''
@@ -1692,42 +1709,15 @@
   mode: single
 - id: 9013b60ccaed4d989607f196abea99a0
   alias: Sonos - Volume Ramp Up
-  description: Trigger gradual volume ramp when playback starts and any speaker is
-    below target.
+  description: Check room volumes when playback starts outside sleep mode.
   triggers:
   - trigger: state
     entity_id: sensor.sonos_group_master_state
     to: playing
   conditions:
-  - condition: and
-    conditions:
-    - condition: state
-      entity_id: input_boolean.mode_sleep
-      state: 'off'
-    - condition: or
-      conditions:
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_kitchen'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_kitchen_volume'') | float }}'
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_living_room'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_living_room_volume'') | float
-          }}'
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_rec_room'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_rec_room_volume'') | float }}'
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_bedroom'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_bedroom_volume'') | float }}'
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_bathroom'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_bathroom_volume'') | float }}'
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_den'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_den_volume'') | float }}'
-      - condition: template
-        value_template: '{{ state_attr(''media_player.sonos_move'', ''volume_level'')
-          | default(0) < states(''input_number.sonos_move_volume'') | float }}'
+  - condition: state
+    entity_id: input_boolean.mode_sleep
+    state: 'off'
   actions:
   - action: script.turn_on
     target:
