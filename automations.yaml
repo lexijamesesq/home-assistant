@@ -3797,6 +3797,18 @@
     entity_id: input_boolean.virtual_lexi
     state: 'on'
   actions:
+  - alias: Wait briefly for Pyscript to register catch-up
+    wait_for_trigger:
+    - trigger: event
+      event_type: service_registered
+      event_data:
+        domain: pyscript
+        service: virtual_lexi_catchup
+    timeout: 00:00:15
+    continue_on_timeout: true
+  - condition: state
+    entity_id: input_boolean.virtual_lexi
+    state: 'on'
   - action: pyscript.virtual_lexi_catchup
   mode: single
 - id: '1781488978783'
