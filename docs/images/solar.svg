@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="446" viewBox="0 0 960 446" role="img" aria-labelledby="title desc">
+  <title id="title">Solar elevation and time-of-day modes</title>
+  <desc id="desc">Morning begins at minus 18 degrees rising. The dashboard marks First Light at minus 0.3 degrees rising, still in Morning. Day begins at 6 degrees rising, Sunset at 6 degrees falling and Night at minus 0.3 degrees falling. Horizontal spacing and the height of the curve are schematic.</desc>
+  <style>
+    text { font: 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #193248 }
+    .label { font-weight: 650 }
+    .note { font-size: 17px; fill: #46596b }
+    .phase { font-size: 17px; font-weight: 650; fill: white; text-anchor: middle }
+    .paper { fill: #fafbfc }
+    .grid { stroke: #b6c3ce; stroke-dasharray: 4 5 }
+    .guide { stroke: #728598; stroke-dasharray: 3 4; fill: none }
+    .arc { fill: none; stroke: #ae5010; stroke-width: 4 }
+    .marker { fill: #193248; stroke: #fafbfc; stroke-width: 3 }
+    .cue { fill: #fafbfc; stroke: #ae5010; stroke-width: 4 }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #131f2a }
+      text { fill: #edf4fb }
+      .note { fill: #c1ced9 }
+      .grid { stroke: #485e70 }
+      .guide { stroke: #9eb3c5 }
+      .arc { stroke: #ffb769 }
+      .marker { fill: #edf4fb; stroke: #131f2a }
+      .cue { fill: #131f2a; stroke: #ffb769 }
+    }
+  </style>
+  <rect class="paper" width="960" height="446" rx="12"/>
+  <g>
+    <rect x="28" y="26" width="102" height="42" fill="#31496e"/>
+    <rect x="130" y="26" width="170" height="42" fill="#34697d"/>
+    <rect x="300" y="26" width="360" height="42" fill="#10695f"/>
+    <rect x="660" y="26" width="80" height="42" fill="#9d4514"/>
+    <rect x="740" y="26" width="192" height="42" fill="#31496e"/>
+    <text class="phase" x="79" y="53">Night</text>
+    <text class="phase" x="215" y="53">Morning</text>
+    <text class="phase" x="480" y="53">Day</text>
+    <text class="phase" x="700" y="53">Sunset</text>
+    <text class="phase" x="836" y="53">Night</text>
+  </g>
+  <path class="grid" d="M94 161.56H932M94 228.44H932M94 332.75H932"/>
+  <g text-anchor="end" class="label">
+    <text x="80" y="168">+6°</text>
+    <text x="80" y="235">−0.3°</text>
+    <text x="80" y="339">−18°</text>
+  </g>
+  <path class="guide" d="M130 68V332.75M300 68V161.56M660 68V161.56M740 68V228.44"/>
+  <path class="arc" d="M110 360.11Q480 -160.11 850 360.11"/>
+  <g class="marker">
+    <circle cx="130" cy="332.75" r="8"/>
+    <circle cx="300" cy="161.56" r="8"/>
+    <circle cx="660" cy="161.56" r="8"/>
+    <circle cx="740" cy="228.44" r="8"/>
+  </g>
+  <path d="M220 228.44L258 269H282" fill="none" stroke="#8796a5" stroke-width="1.5"/>
+  <circle class="cue" cx="220" cy="228.44" r="7"/>
+  <text class="label" x="294" y="275">First Light</text>
+  <text class="note" x="294" y="301">Dashboard forecast only · no mode transition</text>
+  <text class="label" x="322" y="193">Rising</text>
+  <text class="label" x="638" y="193" text-anchor="end">Falling</text>
+  <text class="label" x="772" y="130">Golden Hour</text>
+  <path class="guide" d="M666 155L699 124H761"/>
+  <text class="note" x="28" y="413">Solar elevation over a local day</text>
+  <text class="note" x="932" y="413" text-anchor="end">Schematic · angles and intervals drawn for clarity</text>
+</svg>
