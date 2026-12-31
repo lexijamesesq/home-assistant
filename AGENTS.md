@@ -90,8 +90,18 @@ repository is its record and its git backup. It is public.
 Clone it and use the native hooks above. On the Pi the same hooks run in the
 Terminal & SSH add-on: `tools/install-hooks.sh` sets them up, and every commit
 or push there starts with `. /config/tools/pi-hook-env.sh`, because an SSH
-command loads no shell profile. The README's "Checks on the Pi" says what
-provides each piece.
+command loads no shell profile. The add-on's `apks` provide pre-commit, Node,
+npm and Vale. The installer keeps gitleaks and pre-commit environments under
+`/config/.tools/`, which survives add-on updates. The review host maintains
+private scan inputs in `/config/.tools/operator-config/`. After an update,
+verify with `bash /config/tools/install-hooks.sh --check`. See the
+[development workflow](docs/development.md) for the two paths through review.
+
+Home Assistant resolves `!secret` in YAML. Pyscript reads `sonos_api_url`
+through its global configuration. The living room TV scene uses a complete
+shell command from `lifxlan_living_room_tv_ht_on`. Provision private values
+before loading their callers. Standalone utilities take explicit arguments.
+Keep credentials out of arguments because process lists can expose them.
 
 ### Build / Test
 

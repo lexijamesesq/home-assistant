@@ -1,122 +1,129 @@
-# How the house reacts to a change
+# State-driven, event-based home automation
 
-The kitchen should start compensating for fading daylight while there is
-still light outside. A hallway should stay dark until someone walks through.
-Both rooms need the same answer to “Is the sun getting low?” They have
-different answers to “Should I turn on?”
+When the house enters Sunset, how much does the mode controller need to
+know about the kitchen?
 
-Home Assistant publishes the time of day once. Each room listens for the
-changes it cares about and reads the current state when deciding what to do.
+It could check whether anyone is watching a movie, look up the brightness
+of the kitchen lights and decide whether to turn them on. It would need
+a different set of answers for the living room. Adding a motorized shade
+to the kitchen would give the controller one more decision to make.
 
-## Follow a sunset
+In this house the controller's work ends when it selects **Sunset**.
+Home Assistant publishes the change. The kitchen lighting automation
+responds, and the kitchen script decides what to do about it. A shade
+could use the same signal without a change to the controller.
 
-1. **Predict the light.** The [solar calculation](../pyscript/solar_schedule.py)
-   gives us the evening crossing of +6° solar elevation. The house calls that
-   time `input_datetime.sunset_starts`. Here, Sunset is the lead-in to dusk.
-   Waiting for the standard sunset event would leave the room growing dark
-   for roughly half an hour.
-2. **Publish the phase.** In [automations.yaml](../automations.yaml), find
-   **Mode - Update Current Mode**. A time trigger on the helper wakes the
-   automation. It selects Sunset on `input_select.time_of_day_mode`.
-   One dropdown makes Morning, Day, Sunset and Night mutually exclusive.
-   Sleep and theater have their own switches because either can overlap Sunset.
-3. **Let each room decide.** **Lighting - Kitchen Brightness Update** calls
-   `script.lighting_kitchen`. The [room scripts](../scripts.yaml) know about
-   sleep, playback and brightness. The hallway motion path waits for movement
-   and checks that the light is off. Its script reads the same phase when
-   someone arrives.
-4. **Start dimming.** At the evening −0.3° crossing, Night begins. The
-   [brightness curve](../template/sensors.yaml) measures progress from that
-   time to the preferred dimming deadline. A curve update can dim an already
-   lit kitchen. It cannot turn the kitchen back on after someone turns it off.
+## The meaning of a change and its consequences
 
-The names describe the experience in these rooms. To adapt the timing, note
-when you first reach for the light on a clear evening and check the sun's
-elevation then. Try that angle across seasons. A west-facing room and a
-shaded room may need different responses to the same phase.
+The time of day is a single entity, `input_select.time_of_day_mode`.
+It serves two purposes. Its change from Day to Sunset is an event that
+can prompt an immediate response. Its value remains available to a room
+that has no reason to act until much later.
 
-See [Schedule a room's first light](solar-schedule.md) to preview a day,
-follow recovery after a missed transition and display a forecast on
-a dashboard card.
-
-## Share progress, keep brightness local
-
-The curve ranges from 0 at the start of dimming to 1 when the lights reach
-their floor. Each room supplies its own endpoints on a 0–255 scale.
-
-```text
-brightness = round(ceiling × (1 − progress) + floor × progress)
+```mermaid
+flowchart TD
+    Solar["Sun descends through +6°"] --> Mode["House mode becomes Sunset"]
+    Mode -->|State changes| K["Kitchen lighting automation"]
+    Mode -->|State changes| L["Living room lighting automation"]
+    Motion["Motion or door opens"] --> H["Downstairs hallway automation"]
+    K --> KS["Kitchen script"]
+    L --> LS["Living room script"]
+    H -->|Hallway is off| HS["Downstairs hallway script"]
+    Mode -. Current value .-> HS
 ```
 
-| Room in normal Night operation | Start | Halfway | Fully dimmed |
-| --- | ---: | ---: | ---: |
-| Kitchen | 145 | 90 | 35 |
-| Living room | 190 | 120 | 50 |
-| Hallway | 75 | 50 | 25 |
+The downstairs hallway illustrates why both properties matter. Sunset
+can pass without the hallway doing anything. When someone opens the door
+ten minutes later, the hallway script has the same information
+about daylight as the kitchen. It never had to hear the Sunset event.
 
-The kitchen and living room follow the curve while lit. A hallway samples
-it on demand. One change to the schedule reaches all three without a master
-script sending a list of brightness commands.
+Home Assistant's [state machine and event bus](https://contributors.home-assistant.io/architecture/core/)
+provide the publish/subscribe mechanism. An automation listening to the
+mode entity already gets a notification when its value changes. Sending a
+second custom event to announce Sunset would leave two ways to communicate
+the same fact.
 
-**After midnight.** The calendar can advance while the same evening
-continues. During Night before local noon, the curve stays at 1 even if
-the timestamps are missing or already describe the next evening. Morning
-ends that hold. This rule assumes dimming ends before midnight and Morning
-begins before noon. If you adapt the schedule, test a restart after midnight
-and refresh the two timestamps in both orders.
+## Which decisions belong together?
 
-## Pick the smallest useful component
+[The solar schedule](solar-schedule.md) answers when the sun will reach a
+particular elevation. The mode controller gives that crossing meaning in
+the house. [The brightness curve](lighting.md) measures how far the evening
+has progressed. The kitchen decides how bright the kitchen should be.
 
-| Question | Where it belongs here |
+A useful way to see the boundaries is to consider what changes on a Friday.
+The house dims later. The sun follows its usual course, Sunset retains its
+meaning and the kitchen still has the same comfortable range of light.
+Only the preferred end of dimming changes.
+
+There is a similar division within a room. **The automation decides when
+to reconsider the lighting. The script decides what the lighting should
+be.** Starting a movie deserves another look. An update to the artwork
+on a movie that's already playing shouldn't undo a lighting adjustment
+someone just made.
+
+## Combining independent conditions
+
+Morning, Day, Sunset and Night exclude one another. Sleep can overlap any
+of them. So can Home Theater. A person can be awake before Morning, and
+starting a movie doesn't make the sun set.
+
+Even a simplified model with four phases and five yes-or-no questions
+about sleep, theater, playback, presence and guests has 128 possible
+combinations. Few of those distinctions matter to every room.
+
+The kitchen cares whether a movie is playing. The downstairs hallway
+cares whether someone just woke up. Each room can express its priorities
+without a scene for every combination the house can be in.
+
+This also gives new sources of information a place to participate.
+Virtual Lexi, the occupancy simulation, can represent a movie playing
+while the house is empty. The kitchen and living room interpret that
+input alongside actual playback. The simulation doesn't need its own
+definition of good lighting for a movie.
+
+## An observation, an intention and a command
+
+A person pressing a paddle twice can mean two requests, even if the light
+reports the same brightness throughout. A bulb reporting two different
+levels during a fade can mean a single request is still in progress.
+
+That distinction appears in two quite different parts of the house.
+
+- A [wall dimmer](smart-bulb-dimmer.md) displays the brightness the bulbs
+  report. The paddle is the source of commands from the wall.
+- A Sonos dashboard switch reflects membership in a speaker group. When
+  the switch changes to match the group, the automation has no reason to
+  send another join command.
+
+Sometimes feedback determines whether it's safe to continue. When grouping
+several Sonos speakers, the next move depends on which speakers now belong
+together. The grouping service reads membership back after each move and
+stops if it can't confirm the result.
+
+Pyscript handles the sequence of speaker moves. It also gives the house
+access to Astral's solar calculations. Both jobs have a clear endpoint,
+a confirmed group or a day's schedule. Home Assistant owns the clock,
+the observable state and the automations that respond to it.
+
+## Events provide responsiveness. Current state provides recovery
+
+Suppose Home Assistant is offline when Sunset begins. On startup the
+controller can compare the current time with today's verified schedule
+and select the phase already in effect. Replaying every missed transition
+would briefly give rooms reasons to act on conditions that no longer exist.
+
+The same reasoning has a limit. The current brightness of a bulb can't
+tell us whether someone pressed a paddle while the system was offline.
+The indicator can catch up to the bulb. The house has no basis for
+inventing a button press.
+
+## Implementation
+
+| Decision | Where it lives |
 | --- | --- |
-| What is true now? | An integration reports device state. A helper stores a choice. A template derives a shared value. |
-| What changed enough to warrant a response? | An automation listens for that change, such as playback starting. An artwork refresh can be ignored. |
-| What should this room do now? | A room script handles the priorities when several triggers need the same decision. A simple action can stay in its automation. |
-| What if the next operation depends on a device actually responding? | The [Sonos grouping service](../pyscript/sonos_group.py) checks membership after each move before attempting the next one. |
-
-Home Assistant already [delivers state changes to listeners](https://contributors.home-assistant.io/architecture/core/).
-Adding a custom event to announce the same phase would give us two paths
-to debug. A physical button press is different. Two taps can express two
-commands even if the device reports the same state throughout.
-
-## Try the pattern in one room
-
-Start with one shared phase and one room. Open its automation trace and
-compare the trigger, the script's chosen target and the light's report.
-
-- Turn the light off halfway through the ramp. The next tick should leave it off.
-- Change only a media attribute during playback. The room should stay put.
-- Restart across a scheduled transition in a test instance. Recompute the
-  current phase once inputs are ready. A missed trigger will not
-  [replay itself](https://www.home-assistant.io/docs/automation/how-automations-react-to-changes/).
-
-For the same distinction between a command and a report at a wall switch,
-see [A wall dimmer that follows smart bulbs](smart-bulb-dimmer.md).
-
-## Leave a decision another maintainer can check
-
-Someone reading a trace can see that the kitchen automation skipped a
-brightness update. What they cannot see is why that matters to the person
-in the room. This is especially easy to lose when a new AI session takes
-over a change.
-
-Try writing down one interaction before editing the automation.
-
-| Question | Example |
-| --- | --- |
-| What did the person ask for? | Leave the kitchen dark after a manual off during the evening ramp. |
-| Which change can act? | A curve tick may adjust a lit kitchen. A new phase gets its own decision. |
-| How could a plausible edit break it? | Moving the on-state check to the top of the automation would also block the first Sunset turn-on. |
-| How would you catch that? | Exercise both triggers with the light off. Compare the trace and the device report for each. |
-
-Record what you observed separately from what you inferred. An action
-trace can show the requested level even when the bulb never reported it.
-Leave the next maintainer the relevant configuration, the test result,
-any untested cases and a way to undo the change.
-
-Using AI to maintain a rule and asking a model to make a decision in a
-room are separate choices. For a runtime model, decide which actions it
-may request and what happens when its response is late, missing or wrong.
-For instance, a model could suggest a color palette while Home Assistant
-still checks whether the room should be lit. Try the suggestion with
-device actions disconnected before giving it control.
+| Which phase applies now? | [Mode - Update Current Mode](../automations.yaml#L2030) |
+| Which changes matter to the kitchen? | [Lighting - Kitchen Brightness Update](../automations.yaml#L3178) |
+| How should the room respond? | [Lighting - Kitchen](../scripts.yaml#L183) and [Lighting - Downstairs Hallway](../scripts.yaml#L344) |
+| Where does simulated activity originate? | [Virtual Lexi](../pyscript/virtual_lexi.py) |
+| Does a switch change require a command? | [Toggle Sonos Speaker State](../automations.yaml#L1502) |
+| Did each speaker move succeed? | [Sonos grouping service](../pyscript/sonos_group.py) |

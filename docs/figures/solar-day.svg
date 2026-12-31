@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="560" viewBox="0 0 1040 560" role="img" aria-labelledby="title desc">
+  <title id="title">Solar elevation and house modes</title>
+  <desc id="desc">On the rising arc, Morning begins at −18°, the dashboard marks First Light at −0.3°, and Day begins at +6°. On the falling arc, Sunset begins at +6° and Night at −0.3°. Time intervals are illustrative.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffdf9f"/>
+      <stop offset="0.64" stop-color="#fff2ce"/>
+      <stop offset="1" stop-color="#edf3f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1040" height="560" fill="#f8fafc"/>
+  <g font-family="Arial, Helvetica, Liberation Sans, sans-serif" fill="#172e43" font-size="21">
+    <text x="40" y="54" font-size="30" font-weight="bold">Solar elevation and house modes</text>
+    <g fill="#475f74" font-size="19">
+      <circle cx="673" cy="46" r="7" fill="#21496a"/>
+      <text x="689" y="53">Mode change</text>
+      <path d="M848 37l9 9-9 9-9-9z" fill="white" stroke="#096d64" stroke-width="3"/>
+      <text x="868" y="53">Dashboard cue</text>
+    </g>
+    <!-- Idealized equinox at 45° latitude. The two sides share a solar noon. -->
+    <path d="M40 462 C63 446 85 428 108 409 C138 384 168 358 198 331 C209 322 219 313 230 304 C278 262 327 220 375 188 C400 171 425 156 450 146 C473 137 497 132 520 132 C543 132 567 137 590 146 C615 156 640 171 665 188 C713 220 762 262 810 304 C821 313 831 322 842 331 C872 358 902 384 932 409 C955 428 977 446 1000 462" fill="url(#sky)"/>
+    <path d="M40 330H1000" stroke="#879bad" stroke-width="2" stroke-dasharray="6 6"/>
+    <text x="520" y="320" text-anchor="middle" fill="#475f74" font-size="18">Horizon</text>
+    <path d="M40 462 C63 446 85 428 108 409 C138 384 168 358 198 331 C209 322 219 313 230 304 C278 262 327 220 375 188 C400 171 425 156 450 146 C473 137 497 132 520 132 C543 132 567 137 590 146 C615 156 640 171 665 188 C713 220 762 262 810 304 C821 313 831 322 842 331 C872 358 902 384 932 409 C955 428 977 446 1000 462" stroke="#a8560d" stroke-width="5" fill="none"/>
+    <g stroke="#526e84" stroke-width="2" fill="none">
+      <path d="M230 304L164 220H42"/>
+      <path d="M810 304L876 220H998"/>
+      <path d="M108 409H151L180 444H205"/>
+      <path d="M842 331L785 406H761"/>
+    </g>
+    <path d="M198 331L253 389H277" stroke="#096d64" stroke-width="2" fill="none"/>
+    <g fill="#21496a" stroke="white" stroke-width="3">
+      <circle cx="108" cy="409" r="9"/>
+      <circle cx="230" cy="304" r="9"/>
+      <circle cx="810" cy="304" r="9"/>
+      <circle cx="842" cy="331" r="9"/>
+    </g>
+    <path d="M198 320l11 11-11 11-11-11z" fill="white" stroke="#096d64" stroke-width="3"/>
+    <g font-weight="bold" font-size="23">
+      <text x="42" y="206">Day · +6°</text>
+      <text x="216" y="452">Morning · −18°</text>
+      <text x="287" y="397" fill="#096d64">First Light · −0.3°</text>
+      <text x="998" y="206" text-anchor="end">Sunset · +6°</text>
+      <text x="750" y="414" text-anchor="end">Night · −0.3°</text>
+    </g>
+    <path d="M873 241l9 9-9 9-9-9z" fill="white" stroke="#096d64" stroke-width="3"/>
+    <text x="998" y="257" text-anchor="end" fill="#096d64" font-size="19">Golden Hour</text>
+    <g fill="#475f74" font-size="19">
+      <path d="M40 491H1000" stroke="#c6d2dd" stroke-width="2"/>
+      <text x="40" y="530">Rising</text>
+      <text x="520" y="530" text-anchor="middle">Solar noon</text>
+      <text x="1000" y="530" text-anchor="end">Setting</text>
+    </g>
+  </g>
+</svg>

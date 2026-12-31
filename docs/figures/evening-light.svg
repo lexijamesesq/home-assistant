@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="560" viewBox="0 0 1040 560" role="img" aria-labelledby="title desc">
+  <title id="title">Room brightness through the night</title>
+  <desc id="desc">In this example the living room dims from 190 to 50 and the kitchen from 145 to 35 in five-minute steps from 17:00 to 21:00. At 19:00 motion in the downstairs hallway calls for 50. The two lit rooms hold their floors across midnight until Morning.</desc>
+  <rect width="1040" height="560" fill="#f8fafc"/>
+  <g font-family="Arial, Helvetica, Liberation Sans, sans-serif" font-size="21" fill="#172e43">
+    <text x="40" y="54" font-size="30" font-weight="bold">Room brightness through the night</text>
+    <text x="996" y="53" font-size="19" fill="#475f74" text-anchor="end">Example · Scale of 0–255</text>
+    <rect x="100" y="95" width="264" height="334" fill="#fff3d9"/>
+    <rect x="364" y="95" width="594" height="334" fill="#ebf2f7"/>
+    <path d="M100 121H958 M100 198H562 M100 275H958 M100 352H958 M100 429H958" stroke="#c6d2dd" stroke-width="1.5"/>
+    <path d="M364 95V429 M562 95V429 M958 95V429" stroke="#879bad" stroke-width="2" stroke-dasharray="6 6"/>
+    <g fill="#475f74" text-anchor="end" font-size="19">
+      <text x="80" y="128">200</text>
+      <text x="80" y="205">150</text>
+      <text x="80" y="282">100</text>
+      <text x="80" y="359">50</text>
+      <text x="80" y="436">0</text>
+    </g>
+    <!-- Five-minute samples over four hours. Progress rounds to two decimals before interpolation. -->
+    <g fill="none" stroke-width="4" stroke-linejoin="round">
+      <path stroke="#21496a" d="M100 136 h5.5V141h5.5V146h5.5V149h5.5V153h5.5V158h5.5V163h5.5V169h5.5V173h5.5V178h5.5V181h5.5V186h5.5V190h5.5V195h5.5V200h5.5V203h5.5V207h5.5V212h5.5V218h5.5V223h5.5V227h5.5V232h5.5V235h5.5V240h5.5V244h5.5V249h5.5V253h5.5V257h5.5V261h5.5V266h5.5V270h5.5V277h5.5V281h5.5V286h5.5V289h5.5V293h5.5V298h5.5V303h5.5V307h5.5V310h5.5V315h5.5V320h5.5V326h5.5V330h5.5V335h5.5V340h5.5V343h5.5V347h5.5V352 H958"/>
+      <path stroke="#a8560d" d="M100 206 h5.5V209h5.5V212h5.5V216h5.5V220h5.5V223h5.5V226h5.5V232h5.5V235h5.5V238h5.5V241h5.5V244h5.5V247h5.5V252h5.5V255h5.5V258h5.5V261h5.5V266h5.5V270h5.5V273h5.5V277h5.5V280h5.5V284h5.5V287h5.5V290h5.5V293h5.5V297h5.5V301h5.5V304h5.5V307h5.5V310h5.5V315h5.5V320h5.5V323h5.5V326h5.5V329h5.5V334h5.5V337h5.5V340h5.5V343h5.5V346h5.5V349h5.5V355h5.5V358h5.5V361h5.5V364h5.5V369h5.5V372h5.5V375 H958"/>
+    </g>
+    <g stroke="white" stroke-width="3">
+      <circle cx="100" cy="136" r="8" fill="#21496a"/>
+      <circle cx="364" cy="352" r="8" fill="#21496a"/>
+      <circle cx="100" cy="206" r="8" fill="#a8560d"/>
+      <circle cx="364" cy="375" r="8" fill="#a8560d"/>
+    </g>
+    <g fill="#096d64">
+      <path d="M232 341l11 11-11 11-11-11z"/>
+      <path d="M617 239l11 11-11 11-11-11z"/>
+      <text x="646" y="257" font-size="19">Hallway motion · 50 at 19:00</text>
+    </g>
+    <path d="M597 154H637" stroke="#21496a" stroke-width="5"/>
+    <text x="646" y="161" fill="#21496a">Living room · 190 to 50</text>
+    <path d="M597 202H637" stroke="#a8560d" stroke-width="5"/>
+    <text x="646" y="209" fill="#a8560d">Kitchen · 145 to 35</text>
+    <g text-anchor="middle">
+      <g font-weight="bold">
+        <text x="100" y="469">Night</text>
+        <text x="364" y="469">Deadline</text>
+        <text x="562" y="469">Midnight</text>
+        <text x="958" y="469">Morning</text>
+      </g>
+      <g fill="#475f74" font-size="19">
+        <text x="100" y="501">17:00</text>
+        <text x="364" y="501">21:00</text>
+        <text x="562" y="501">00:00</text>
+        <text x="958" y="501">06:00</text>
+      </g>
+    </g>
+  </g>
+</svg>
