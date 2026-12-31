@@ -10,7 +10,7 @@ changes it cares about and reads the current state when deciding what to do.
 
 ## Follow a sunset
 
-1. **Predict the light.** The [solar calculation](../python/suncalcPy/suncalc.py)
+1. **Predict the light.** The [solar calculation](../pyscript/solar_schedule.py)
    gives us the evening crossing of +6° solar elevation. The house calls that
    time `input_datetime.sunset_starts`. Here, Sunset is the lead-in to dusk.
    Waiting for the standard sunset event would leave the room growing dark
@@ -34,6 +34,10 @@ The names describe the experience in these rooms. To adapt the timing, note
 when you first reach for the light on a clear evening and check the sun's
 elevation then. Try that angle across seasons. A west-facing room and a
 shaded room may need different responses to the same phase.
+
+See [Schedule a room's first light](solar-schedule.md) to preview a day,
+follow recovery after a missed transition and display a forecast on
+a dashboard card.
 
 ## Share progress, keep brightness local
 

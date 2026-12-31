@@ -1,1 +1,0 @@
-from suncalcPy import suncalc

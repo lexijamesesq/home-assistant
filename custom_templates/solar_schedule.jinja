@@ -1,0 +1,12 @@
+{# Require today's readback and all five dated helpers before using the schedule. #}
+{% macro solar_schedule_verified() -%}
+  {% set status = 'pyscript.solar_schedule_status' %}
+  {% set schedule = state_attr(status, 'schedule') or {} %}
+  {% set check = namespace(ok=is_state(status, now().date().isoformat()) and schedule | count == 5) %}
+  {% for key, stamp in schedule.items() %}
+    {% if not is_state('input_datetime.' ~ key, stamp) %}
+      {% set check.ok = false %}
+    {% endif %}
+  {% endfor %}
+  {{ check.ok }}
+{%- endmacro %}
