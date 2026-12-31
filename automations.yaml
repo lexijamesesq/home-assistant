@@ -2212,10 +2212,7 @@
     id: change
   - trigger: homeassistant
     event: start
-    id: reload
-  - trigger: event
-    event_type: automation_reloaded
-    id: reload
+    id: boot
   actions:
   - condition: state
     entity_id: input_boolean.mode_guest
@@ -3904,9 +3901,8 @@
     - Night
   - alias: Check the individual trackers behind the resident group
     condition: template
-    value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
-      | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home'']) | list
-      | count == 0) }}'
+    value_template: '{% from ''residents.jinja'' import residents_verified_away %}{{
+      residents_verified_away() }}'
   - condition: not
     conditions:
     - condition: state
@@ -4659,10 +4655,7 @@
     id: exit
   - trigger: homeassistant
     event: start
-    id: reload
-  - trigger: event
-    event_type: automation_reloaded
-    id: reload
+    id: boot
   conditions:
   - condition: or
     conditions:
@@ -4739,10 +4732,7 @@
     id: exit
   - trigger: homeassistant
     event: start
-    id: reload
-  - trigger: event
-    event_type: automation_reloaded
-    id: reload
+    id: boot
   conditions:
   - condition: or
     conditions:
@@ -4759,10 +4749,10 @@
         seconds: 5
   actions:
   - choose:
-    - alias: Discard stale evidence on startup or automation reload
+    - alias: Discard stale evidence on Home Assistant startup
       conditions:
       - condition: trigger
-        id: reload
+        id: boot
       sequence:
       - action: input_select.select_option
         target:
@@ -4787,9 +4777,8 @@
         state: not_home
       - alias: Check the individual trackers behind the resident group
         condition: template
-        value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
-          | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home'']) |
-          list | count == 0) }}'
+        value_template: '{% from ''residents.jinja'' import residents_verified_away
+          %}{{ residents_verified_away() }}'
       - condition: state
         entity_id: input_boolean.mode_guest
         state: 'off'
@@ -4903,9 +4892,8 @@
             state: not_home
           - alias: Check the individual trackers behind the resident group
             condition: template
-            value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
-              | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home''])
-              | list | count == 0) }}'
+            value_template: '{% from ''residents.jinja'' import residents_verified_away
+              %}{{ residents_verified_away() }}'
           - condition: state
             entity_id: input_boolean.mode_guest
             state: 'off'
@@ -4992,9 +4980,8 @@
         state: not_home
       - alias: Check the individual trackers behind the resident group
         condition: template
-        value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
-          | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home'']) |
-          list | count == 0) }}'
+        value_template: '{% from ''residents.jinja'' import residents_verified_away
+          %}{{ residents_verified_away() }}'
       - condition: state
         entity_id: input_boolean.mode_guest
         state: 'off'
@@ -5016,9 +5003,8 @@
           state: not_home
         - alias: Check the individual trackers behind the resident group
           condition: template
-          value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
-            | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home''])
-            | list | count == 0) }}'
+          value_template: '{% from ''residents.jinja'' import residents_verified_away
+            %}{{ residents_verified_away() }}'
         - condition: state
           entity_id: input_boolean.mode_guest
           state: 'off'
