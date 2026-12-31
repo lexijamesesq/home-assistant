@@ -2012,11 +2012,9 @@
     entity_id: pyscript.solar_schedule_status
     to:
   conditions:
-  - "{% set status = 'pyscript.solar_schedule_status' %}\n{% set schedule = state_attr(status,
-    'schedule') or {} %}\n{% set check = namespace(ok=is_state(status, now().date().isoformat())
-    and schedule | count == 5) %}\n{% for key, stamp in schedule.items() %}\n  {%
-    if not is_state('input_datetime.' ~ key, stamp) %}{% set check.ok = false %}{%
-    endif %}\n{% endfor %}\n{{ check.ok }}"
+  - '{% from ''solar_schedule.jinja'' import solar_schedule_verified %}
+
+    {{ solar_schedule_verified() | bool }}'
   actions:
   - choose:
     - conditions:
@@ -2403,11 +2401,9 @@
     minutes: /15
     seconds: 15
   conditions:
-  - "{% set status = 'pyscript.solar_schedule_status' %}\n{% set schedule = state_attr(status,
-    'schedule') or {} %}\n{% set check = namespace(ok=is_state(status, now().date().isoformat())
-    and schedule | count == 5) %}\n{% for key, stamp in schedule.items() %}\n  {%
-    if not is_state('input_datetime.' ~ key, stamp) %}{% set check.ok = false %}{%
-    endif %}\n{% endfor %}\n{{ not check.ok }}"
+  - '{% from ''solar_schedule.jinja'' import solar_schedule_verified %}
+
+    {{ not solar_schedule_verified() | bool }}'
   actions:
   - wait_template: '{{ has_value(''pyscript.solar_schedule_status'') }}'
     timeout: 00:00:30

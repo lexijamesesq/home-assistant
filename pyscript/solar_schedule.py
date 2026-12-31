@@ -118,5 +118,5 @@ def solar_schedule(local_date, publish=False):
         result["error"] = str(exc)
         if publish is True:
             state.set(STATUS, "failed", {"error": str(exc)})
-            log.error(f"Solar schedule failed: {exc}")
+            log.error(f"solar_schedule: publication failed: {exc}")
     return result

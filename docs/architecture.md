@@ -36,8 +36,8 @@ elevation then. Try that angle across seasons. A west-facing room and a
 shaded room may need different responses to the same phase.
 
 See [Schedule a room's first light](solar-schedule.md) to preview a day,
-follow recovery after a missed transition and recreate the dashboard
-sensors from the same times.
+follow recovery after a missed transition and display a forecast on
+a dashboard card.
 
 ## Share progress, keep brightness local
 

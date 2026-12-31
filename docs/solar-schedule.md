@@ -21,7 +21,7 @@ near the horizon. Check the result in the room across seasons.
 | Direction | Elevation | Date and time helper | Use |
 | --- | ---: | --- | --- |
 | Rising | −18° | `input_datetime.night_ends` | Morning starts |
-| Rising | −0.3° | `input_datetime.sunrise_starts` | Tablet forecast |
+| Rising | −0.3° | `input_datetime.sunrise_starts` | Morning label cutoff |
 | Rising | +6° | `input_datetime.sunrise_ends` | Day starts |
 | Falling | +6° | `input_datetime.sunset_starts` | Sunset starts |
 | Falling | −0.3° | `input_datetime.sunset_ends` | Night starts |
@@ -54,7 +54,12 @@ The service marks the schedule as updating, writes only changed values
 and reads them back. Only then does it put today's date and the complete
 schedule on `pyscript.solar_schedule_status`. The individual helpers can
 show intermediate values. Consumers that need the whole set should check
-the date and compare the helpers with the published schedule.
+the date and compare the helpers with the published schedule. Both the
+refresh automation and the mode controller use the [same verification
+macro](../custom_templates/solar_schedule.jinja). Load it with
+`homeassistant.reload_custom_templates` before enabling those automations.
+A missing import prevents both checks from running, including the path
+that would normally raise a notification.
 
 **Mode - Update Current Mode** checks that agreement at each scheduled
 boundary and when a schedule becomes available. It selects the phase that
@@ -71,31 +76,21 @@ the room alone.
 
 ## Show the next light cue
 
-The tablet shows first light through the minute of the morning −0.3°
-crossing and switches back to it after evening golden hour starts.
-Between those times it shows the start of golden hour. The morning
-label uses `sunrise_starts`. The dashboard clock has a separate
-`first_light` attribute that uses `sunrise_ends`, when Day begins.
+The Home dashboard gets the two display times from the
+[dashboard clock](../template/date_time.yaml). Its `first_light` attribute
+shows when Day starts (+6° rising). Its `golden_hour` attribute shows
+when Sunset starts (+6° falling).
 
-In Settings → Devices & services → Helpers, create three Template sensors.
-Use the names below and paste each expression into State. Both source
-helpers need a local date and time. Leave units and device classes empty.
+The card asks a separate question. When should it switch labels?
+Here it stops showing First Light after the earlier −0.3° crossing
+minute. It switches back after golden hour starts. That means it can
+show Golden Hour before the displayed Day time arrives. To adapt this
+card, decide whether the switch and the displayed time should coincide.
 
-**First Light** (`sensor.first_light`)
-
-```jinja
-{% set first = as_timestamp(states('input_datetime.sunrise_starts'), none) %}
-{{ first | timestamp_custom('%-I:%M %p') if first is not none else 'undefined' }}
-```
-
-**Golden Hour** (`sensor.golden_hour`)
-
-```jinja
-{% set gold = as_timestamp(states('input_datetime.sunset_starts'), none) %}
-{{ gold | timestamp_custom('%-I:%M %p') if gold is not none else 'undefined' }}
-```
-
-**First Light Show** (`sensor.first_light_show`)
+In Settings → Devices & services → Helpers, create a Template sensor
+named **First Light Show** with this state. Check that Home Assistant
+assigned `sensor.first_light_show`. The expression refreshes on minute
+ticks and when either input changes.
 
 ```jinja
 {% set first = as_timestamp(states('input_datetime.sunrise_starts'), none) %}
@@ -107,6 +102,15 @@ helpers need a local date and time. Leave units and device classes empty.
    else 'off' }}
 ```
 
-Use `sensor.first_light_show` to choose which label to show. The clock
-expression refreshes at the start of each minute. Check the assigned entity
-IDs before connecting the cards. HA may add a suffix if a name is taken.
+A card that supports templates can now choose the label and time together.
+
+```jinja
+{% set early = is_state('sensor.first_light_show', 'on') %}
+{{ 'First Light' if early else 'Golden Hour' }}
+{{ state_attr('sensor.dashboard_date_time', 'first_light' if early else 'golden_hour') }}
+```
+
+The retired wall display used a different morning time. Only its legacy
+[YAML cards](../lovelace/dashboard/partials/home.yaml) need the separate
+`sensor.first_light` and `sensor.golden_hour` aliases. Skip those when
+building the Home card.
