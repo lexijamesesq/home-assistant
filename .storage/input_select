@@ -43,6 +43,24 @@
           "cancelled",
           "confirmed"
         ]
+      },
+      {
+        "id": "window_eco_downstairs",
+        "name": "Window Eco Downstairs",
+        "options": [
+          "idle",
+          "pending",
+          "owned"
+        ]
+      },
+      {
+        "id": "window_eco_upstairs",
+        "name": "Window Eco Upstairs",
+        "options": [
+          "idle",
+          "pending",
+          "owned"
+        ]
       }
     ]
   }
