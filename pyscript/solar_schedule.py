@@ -1,15 +1,16 @@
 """Calculate the house's solar crossings. Home Assistant schedules the refresh."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from astral import Observer, SunDirection
 from astral.sun import time_at_elevation
 from homeassistant.util import dt as dt_util
 
 STATUS = "pyscript.solar_schedule_status"
+FIRST_LIGHT = ("sunrise_starts", -0.3, SunDirection.RISING)
 CROSSINGS = (
     ("night_ends", -18, SunDirection.RISING),
-    ("sunrise_starts", -0.3, SunDirection.RISING),
+    FIRST_LIGHT,
     ("sunrise_ends", 6, SunDirection.RISING),
     ("sunset_starts", 6, SunDirection.SETTING),
     ("sunset_ends", -0.3, SunDirection.SETTING),
@@ -24,7 +25,7 @@ def solar_service_ready():
         state.set(STATUS, "ready")
 
 
-def calculate(local_date):
+def calculate(local_date, crossings=CROSSINGS):
     day = date.fromisoformat(local_date)
     if day.isoformat() != local_date:
         raise ValueError("Expected YYYY-MM-DD")
@@ -34,7 +35,7 @@ def calculate(local_date):
     zone = dt_util.get_default_time_zone()
     schedule = {}
     previous = ""
-    for name, angle, direction in CROSSINGS:
+    for name, angle, direction in crossings:
         try:
             crossing = time_at_elevation(observer, angle, day, direction, zone)
         except ValueError:
@@ -45,6 +46,18 @@ def calculate(local_date):
         schedule[name] = stamp
         previous = stamp
     return schedule
+
+
+def publication_attributes(local_date, schedule):
+    """A missing display forecast must never prevent today's controls from running."""
+    attributes = {"schedule": schedule}
+    try:
+        tomorrow = date.fromisoformat(local_date) + timedelta(days=1)
+        morning = calculate(tomorrow.isoformat(), (FIRST_LIGHT,))
+        attributes["tomorrow_sunrise_starts"] = morning["sunrise_starts"]
+    except Exception as exc:
+        log.warning(f"solar_schedule: no first light forecast: {exc}")
+    return attributes
 
 
 def write_helpers(schedule, changed):
@@ -110,9 +123,10 @@ def solar_schedule(local_date, publish=False):
         result["schedule"] = schedule
         if publish:
             write_helpers(schedule, changed)
+            attributes = publication_attributes(local_date, schedule)
             if local_date != dt_util.now().date().isoformat():
                 raise ValueError("Local date changed during publication")
-            state.set(STATUS, local_date, {"schedule": schedule})
+            state.set(STATUS, local_date, attributes)
         result["ok"] = True
     except Exception as exc:
         result["error"] = str(exc)

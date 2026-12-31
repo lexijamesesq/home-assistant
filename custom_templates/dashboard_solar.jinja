@@ -1,0 +1,35 @@
+{% from 'solar_schedule.jinja' import solar_schedule_verified %}
+{% macro _next_light(returns) %}
+  {% set status = 'pyscript.solar_schedule_status' %}
+  {% set forecast = as_datetime(state_attr(status, 'tomorrow_sunrise_starts'), none) %}
+  {% set schedule = state_attr(status, 'schedule') if solar_schedule_verified() | bool else {} %}
+  {% set first = as_datetime(schedule.get('sunrise_starts'), none) %}
+  {% set gold = as_datetime(schedule.get('sunset_starts'), none) %}
+  {% set local = now() %}
+  {% set day = local.date() %}
+  {% set minute = local.strftime('%H:%M') %}
+  {% set event = none %}
+  {% if first and gold and first.date() == day == gold.date() and first < gold %}
+    {# Switch on the displayed minute, including after a page refresh. #}
+    {% if minute < first.strftime('%H:%M') %}
+      {% set event = first %}
+    {% elif minute < gold.strftime('%H:%M') %}
+      {% set event = gold %}
+    {% elif forecast and forecast.date() == day + timedelta(days=1) %}
+      {% set event = forecast %}
+    {% endif %}
+  {% elif forecast and forecast.date() == day
+            and is_state(status, (day - timedelta(days=1)).isoformat())
+            and minute < forecast.strftime('%H:%M') %}
+    {# Yesterday's forecast bridges midnight until the new publication. #}
+    {% set event = forecast %}
+  {% endif %}
+  {% if event %}
+    {% do returns(dict(label='Golden Hour' if event == gold else 'First Light',
+                       time=event.strftime('%-I:%M %p'),
+                       icon='mdi:weather-sunset-down' if event == gold else 'mdi:weather-sunset-up')) %}
+  {% else %}
+    {% do returns(dict(label='Solar times', time='Unavailable', icon='mdi:weather-cloudy-alert')) %}
+  {% endif %}
+{% endmacro %}
+{% set next_light = _next_light | as_function %}

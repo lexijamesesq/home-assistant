@@ -6,7 +6,7 @@ switch, check the elevation on `sun.sun` and whether the sun is rising.
 If you only need a reaction as the sun crosses an angle, try a native
 [Sun elevation trigger](https://www.home-assistant.io/triggers/sun.elevation_crossed_threshold/).
 
-Here the dashboard also needs to answer “When will that happen today?”
+Here the dashboard also needs to answer “When is the next crossing?”
 and the evening curve needs a start time. That makes a forecast useful.
 
 ## Turn an angle into a time
@@ -21,7 +21,7 @@ near the horizon. Check the result in the room across seasons.
 | Direction | Elevation | Date and time helper | Use |
 | --- | ---: | --- | --- |
 | Rising | −18° | `input_datetime.night_ends` | Morning starts |
-| Rising | −0.3° | `input_datetime.sunrise_starts` | Morning label cutoff |
+| Rising | −0.3° | `input_datetime.sunrise_starts` | First Light on the Home dashboard |
 | Rising | +6° | `input_datetime.sunrise_ends` | Day starts |
 | Falling | +6° | `input_datetime.sunset_starts` | Sunset starts |
 | Falling | −0.3° | `input_datetime.sunset_ends` | Night starts |
@@ -76,41 +76,36 @@ the room alone.
 
 ## Show the next light cue
 
-The Home dashboard gets the two display times from the
-[dashboard clock](../template/date_time.yaml). Its `first_light` attribute
-shows when Day starts (+6° rising). Its `golden_hour` attribute shows
-when Sunset starts (+6° falling).
+The Home card shows **First Light** at −0.3° rising and **Golden Hour**
+at +6° falling. At the start of each displayed minute, it switches to
+the next cue. This can be up to 59 seconds before the crossing. The
+house still changes mode at the scheduled second, and Day starts later
+than First Light.
 
-The card asks a separate question. When should it switch labels?
-Here it stops showing First Light after the earlier −0.3° crossing
-minute. It switches back after golden hour starts. That means it can
-show Golden Hour before the displayed Day time arrives. To adapt this
-card, decide whether the switch and the displayed time should coincide.
+After Golden Hour we need tomorrow's morning time. The solar service
+calculates one more crossing for the next local date and publishes it as
+`tomorrow_sunrise_starts` on `pyscript.solar_schedule_status`. The five
+helpers and their verified schedule stay on today's date. If the
+forecast fails, today's controls still work.
 
-In Settings → Devices & services → Helpers, create a Template sensor
-named **First Light Show** with this state. Check that Home Assistant
-assigned `sensor.first_light_show`. The expression refreshes on minute
-ticks and when either input changes.
+The [card macro](../custom_templates/dashboard_solar.jinja) selects one
+event for the label, time and icon. It can use yesterday's forecast
+while waiting for today's publication, provided the forecast is dated
+today and the displayed minute is still ahead. Without a valid next cue
+the card shows **Solar times** and **Unavailable**.
 
-```jinja
-{% set first = as_timestamp(states('input_datetime.sunrise_starts'), none) %}
-{% set gold = as_timestamp(states('input_datetime.sunset_starts'), none) %}
-{% set local = now() %}
-{{ 'on' if first is not none and gold is not none and
-   (local.strftime('%H:%M') <= first | timestamp_custom('%H:%M:%S') or
-    local.strftime('%H:%M:%S') > gold | timestamp_custom('%H:%M:%S'))
-   else 'off' }}
+Load both Jinja files with `homeassistant.reload_custom_templates`.
+After installing the service, publish today's date once or wait for the
+next scheduled publication. A Mushroom template card can then use the
+same macro for all three fields.
+
+```yaml
+type: custom:mushroom-template-card
+primary: "{% from 'dashboard_solar.jinja' import next_light %}{{ next_light().label }}"
+secondary: "{% from 'dashboard_solar.jinja' import next_light %}{{ next_light().time }}"
+icon: "{% from 'dashboard_solar.jinja' import next_light %}{{ next_light().icon }}"
 ```
 
-A card that supports templates can now choose the label and time together.
-
-```jinja
-{% set early = is_state('sensor.first_light_show', 'on') %}
-{{ 'First Light' if early else 'Golden Hour' }}
-{{ state_attr('sensor.dashboard_date_time', 'first_light' if early else 'golden_hour') }}
-```
-
-The retired wall display used a different morning time. Only its legacy
-[YAML cards](../lovelace/dashboard/partials/home.yaml) need the separate
-`sensor.first_light` and `sensor.golden_hour` aliases. Skip those when
-building the Home card.
+To check the evening handoff, preview tomorrow's date and compare
+`sunrise_starts` with the forecast attribute. After the Golden Hour
+minute begins, the card should show that morning time through midnight.

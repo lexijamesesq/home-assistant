@@ -27,13 +27,22 @@ class SolarScheduleTests(unittest.TestCase):
         def signal(entity_id, value, attributes):
             states[entity_id] = value
             if entity_id == status and value == day:
-                ready.append(value)
+                ready.append(attributes)
 
         # Fixed crossings keep the failure isolated to helper feedback.
         times = cycle(today.replace(hour=h) for h in (5, 6, 7, 17, 18))
+        forecast = []
+
+        def crossing(observer, angle, when, direction, zone):
+            if when == today.date():
+                return next(times)
+            if not forecast:
+                raise ValueError("No crossing tomorrow")
+            return forecast[0]
+
         modules = {
             "astral": Mock(),
-            "astral.sun": Mock(time_at_elevation=Mock(side_effect=times)),
+            "astral.sun": Mock(time_at_elevation=crossing),
             "homeassistant.util": Mock(dt=Mock(now=lambda: today)),
         }
         helper = SimpleNamespace(attributes={"has_date": True, "has_time": True})
@@ -68,3 +77,13 @@ class SolarScheduleTests(unittest.TestCase):
         self.assertEqual(writes[first_attempt:], [dropped])
         self.assertEqual(states[dropped], preview["schedule"]["sunrise_ends"])
         self.assertEqual(states[status], day)
+        self.assertNotIn("tomorrow_sunrise_starts", ready[-1])
+        self.assertEqual(ready[-1]["schedule"], preview["schedule"])
+
+        # A later forecast can populate the card without moving a single helper.
+        forecast.append(datetime(2027, 1, 9, 6, 12))
+        before = writes.copy()
+        self.assertTrue(schedule(day, publish=True)["ok"])
+        self.assertEqual(writes, before)
+        self.assertEqual(ready[-1]["tomorrow_sunrise_starts"], "2027-01-09 06:12:00")
+        self.assertEqual(ready[-1]["schedule"], preview["schedule"])
