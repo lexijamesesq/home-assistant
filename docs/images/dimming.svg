@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="466" viewBox="0 0 960 466" role="img" aria-labelledby="title desc">
+  <title id="title">Night lighting targets on a Monday with an 18:00 start</title>
+  <desc id="desc">Using five-minute updates, the living room drops from 190 to 50 and the kitchen from 145 to 35. Both reach their floor at 20:00 and hold it past midnight. Example hallway motion at 18:20, 19:00 and 00:10 samples targets of 66, 50 and 25. The axis skips 20:30 to 23:30.</desc>
+  <style>
+    text { font: 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #193248 }
+    .label { font-weight: 650 }
+    .note { font-size: 17px; fill: #46596b }
+    .paper { fill: #fafbfc }
+    .grid { stroke: #b6c3ce; stroke-dasharray: 4 5; fill: none }
+    .axis { stroke: #728598; fill: none; stroke-width: 1.5 }
+    .living { stroke: #10695f }
+    .kitchen { stroke: #ae5010 }
+    .hall { fill: #6742a0 }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #131f2a }
+      text { fill: #edf4fb }
+      .note { fill: #c1ced9 }
+      .grid { stroke: #485e70 }
+      .axis { stroke: #9eb3c5 }
+      .living { stroke: #61d5c4 }
+      .kitchen { stroke: #ffb769 }
+      .hall { fill: #c9acff }
+    }
+  </style>
+  <rect class="paper" width="960" height="466" rx="12"/>
+  <text class="label" x="28" y="44">Target brightness</text>
+  <path class="living" d="M249 38h32" stroke-width="4"/>
+  <text x="293" y="44">Living room</text>
+  <path class="kitchen" d="M447 38h32" stroke-width="4"/>
+  <text x="491" y="44">Kitchen</text>
+  <path class="hall" d="M627 30l8 8-8 8-8-8Z"/>
+  <text x="648" y="44">Hallway motion</text>
+  <path class="grid" d="M84 90H624M692 90H908M84 160H624M692 160H908M84 230H624M692 230H908M84 300H516M84 90V370M300 90V370M516 90V370M800 90V370"/>
+  <g text-anchor="end">
+    <text x="66" y="96">200</text>
+    <text x="66" y="166">150</text>
+    <text x="66" y="236">100</text>
+    <text x="66" y="306">50</text>
+    <text x="66" y="376">0</text>
+  </g>
+  <g fill="none" stroke-width="3.8" stroke-linejoin="round">
+    <path class="living" d="M84 104H102V112.4H120V119.4H138V127.8H156V137.6H174V144.6H192V153H210V161.4H228V168.4H246V178.2H264V186.6H282V193.6H300V202H318V210.4H336V217.4H354V225.8H372V235.6H390V242.6H408V251H426V259.4H444V266.4H462V276.2H480V284.6H498V291.6H516V300H624M692 300H908"/>
+    <path class="kitchen" d="M84 167H102V172.6H120V179.6H138V185.2H156V193.6H174V199.2H192V204.8H210V211.8H228V217.4H246V225.8H264V231.4H282V238.4H300V244H318V249.6H336V256.6H354V262.2H372V270.6H390V276.2H408V283.2H426V288.8H444V294.4H462V302.8H480V308.4H498V315.4H516V321H624M692 321H908"/>
+  </g>
+  <path class="hall" d="M156 269.6l8 8-8 8-8-8ZM300 292l8 8-8 8-8-8ZM836 327l8 8-8 8-8-8Z"/>
+  <text class="label" x="323" y="126">Five-minute steps</text>
+  <rect class="paper" x="553" y="172" width="292" height="34"/>
+  <text class="label" x="699" y="195" text-anchor="middle">The floors hold past midnight</text>
+  <text class="note" x="540" y="258">50</text>
+  <path class="axis" d="M550 267V291M550 331V339"/>
+  <text class="note" x="540" y="358">35</text>
+  <path class="axis" d="M84 370H624M692 370H908M649 378l8-16M659 378l8-16"/>
+  <g text-anchor="middle">
+    <text x="84" y="399">18:00</text>
+    <text x="300" y="399">19:00</text>
+    <text x="516" y="399">20:00</text>
+    <text x="800" y="399">00:00</text>
+    <text x="908" y="399">00:30</text>
+  </g>
+  <text class="note" x="28" y="443">Monday example · both rooms lit · normal Night settings</text>
+  <text class="note" x="932" y="443" text-anchor="end">20:30–23:30 omitted</text>
+</svg>
