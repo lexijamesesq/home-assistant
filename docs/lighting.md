@@ -14,7 +14,7 @@ The distinction between a trigger and a state dependency in the [core architectu
 | Hallway lighting | Motion or a door opening while the light is off | Sample the current position once on activation. |
 | Theater lighting | A change in playback | Suppress routine adjustments during playback and recalculate on pause. |
 
-In the hallway, the [automation](../automations.yaml) determines whether the light is eligible to turn on. The room script then evaluates the time-of-day mode and any higher-priority conditions, such as sleep, before selecting a target. Since the automation has no subscription to changes in progress, the hallway can remain at that level while other rooms continue to dim.
+In the hallway, the [automation](#hallway-lighting-example) determines whether the light is eligible to turn on. The room script then evaluates the time-of-day mode and any higher-priority conditions, such as sleep, before selecting a target. Since the automation has no subscription to changes in progress, the hallway can remain at that level while other rooms continue to dim.
 
 ### Manual intervention
 
@@ -38,7 +38,7 @@ The [template sensor](../template/sensors.yaml) samples this function every five
 
 ## Room-level interpolation
 
-Each [room script](../scripts.yaml) selects a ceiling and floor for its current operating context. During normal Night operation, the script interpolates between these endpoints using the shared position `p`.
+Each [room script](#hallway-lighting-example) selects a ceiling and floor for its current operating context. During normal Night operation, the script interpolates between these endpoints using the shared position `p`.
 
 ```text
 brightness = round(ceiling × (1 − p) + floor × p)
@@ -74,3 +74,51 @@ flowchart LR
 ```
 
 The [paddle blueprint](../blueprints/automation/lexijamesesq/room_paddle.yaml) translates physical input into bulb commands, while the [indicator blueprint](../blueprints/automation/lexijamesesq/room_dimmer_indicator.yaml) reconciles the display against the reported bulb level once device reports settle. Restricting the feedback path to indicator updates allows the display to lag briefly without giving a stale report the ability to reverse a transition.
+
+## Hallway lighting example
+
+This example uses generic entity names and isolates the Night branch of the hallway policy. When motion begins, the automation invokes the room script only if the hallway light is off.
+
+```yaml
+automation:
+  - alias: Hallway lighting on motion
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.hallway_motion
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: light.hallway
+        state: "off"
+    actions:
+      - action: script.hallway_lighting
+```
+
+The room script evaluates the current mode and gives sleep precedence over the usual Night brightness range. It samples dimming progress once per invocation, using the midpoint as a fallback if the sensor is unavailable.
+
+```yaml
+script:
+  hallway_lighting:
+    sequence:
+      - condition: state
+        entity_id: input_select.time_of_day
+        state: "Night"
+      - variables:
+          ceiling: 75
+          floor: 25
+          nightlight: 10
+          p: "{{ states('sensor.dimming_progress') | float(0.5) }}"
+      - action: light.turn_on
+        target:
+          entity_id: light.hallway
+        data:
+          brightness: >-
+            {% if is_state('input_boolean.sleep', 'on') %}
+              {{ nightlight }}
+            {% else %}
+              {{ (ceiling * (1 - p) + floor * p) | round(0) | int }}
+            {% endif %}
+```
+
+At the midpoint illustrated in the chart, the same motion event produces a target of 50 under normal conditions or 10 during sleep. Neither a change in sleep state nor a subsequent update to dimming progress invokes this automation.

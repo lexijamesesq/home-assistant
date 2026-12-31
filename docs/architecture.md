@@ -34,7 +34,7 @@ Consumers depend on the meaning and availability of a shared value. Replacing th
 
 Combining four time-of-day modes with five binary conditions (sleep, theater mode, active playback, presence and guest status) yields 128 possible combinations before accounting for individual rooms or brightness. While scenes work well for fixed combinations of device states, enumerating the entire lighting policy this way would duplicate many of the same decisions across scenes.
 
-We keep these dimensions independent until a [room script](../scripts.yaml) evaluates the conditions relevant to that room. The script establishes their precedence locally, allowing sleep to affect bedroom lighting differently from kitchen lighting without introducing additional household modes.
+We keep these dimensions independent until a [room script](lighting.md#hallway-lighting-example) evaluates the conditions relevant to that room. The script establishes their precedence locally, allowing sleep to affect bedroom lighting differently from kitchen lighting without introducing additional household modes.
 
 Occupancy simulation extends this model by supplying an additional input to existing lighting decisions. A room can apply its usual sleep behavior to a simulated occupant without changing the sleep or presence information available to other subsystems. Subsequent refinements to the room's lighting policy apply to both uses.
 
@@ -49,7 +49,7 @@ A control that accepts user input and displays device state presents a particula
 
 The [wall controls](lighting.md#physical-controls-and-feedback) expose paddle events separately from level reports, so successive presses can express distinct requests even when the reported level remains unchanged.
 
-For audio, the same dashboard switch represents both the requested and observed membership of a speaker. The [automation](../automations.yaml) therefore compares the selection with the reported group before initiating a change. When the switch merely reflects a successful join, the two already agree.
+For audio, the same dashboard switch represents both the requested and observed membership of a speaker. The automation therefore compares the selection with the reported group before initiating a change. When the switch merely reflects a successful join, the two already agree.
 
 ## Consistency and recovery
 

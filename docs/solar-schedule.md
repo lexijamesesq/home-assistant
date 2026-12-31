@@ -64,7 +64,7 @@ Home Assistant writes each date and time helper independently, so timestamps fro
 
 The [verification predicate](../custom_templates/solar_schedule.jinja) requires that date to match the current local date and every helper to agree with its published value. Tomorrow's First Light is an optional forecast, which allows today's controls to continue operating if the additional calculation fails.
 
-Once the schedule passes verification, the [mode controller](../automations.yaml) selects the interval containing the current time. This makes evaluation idempotent and limits recovery to a single mode change even when an outage spans several transitions.
+Once the schedule passes verification, the mode controller selects the interval containing the current time. This makes evaluation idempotent and limits recovery to a single mode change even when an outage spans several transitions.
 
 | Schedule and mode state | Controller behavior |
 | --- | --- |
