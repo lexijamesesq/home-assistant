@@ -1,122 +1,86 @@
-# How the house reacts to a change
+# State-Driven, Event-Based Home Automation
 
-The kitchen should start compensating for fading daylight while there is
-still light outside. A hallway should stay dark until someone walks through.
-Both rooms need the same answer to “Is the sun getting low?” They have
-different answers to “Should I turn on?”
+Home Assistant publishes shared state, room scripts decide how to respond, and device feedback is kept separate from commands.
 
-Home Assistant publishes the time of day once. Each room listens for the
-changes it cares about and reads the current state when deciding what to do.
+The architecture distributes responsibility for behavior across independent subsystems, allowing lighting, audio and occupancy simulation to interpret shared state according to their own requirements. For example, while the [mode controller](solar-schedule.md) establishes when the house enters Sunset, each room independently determines how that transition affects its lighting.
 
-## Follow a sunset
+## State ownership and event distribution
 
-1. **Predict the light.** The [solar calculation](../pyscript/solar_schedule.py)
-   gives us the evening crossing of +6° solar elevation. The house calls that
-   time `input_datetime.sunset_starts`. Here, Sunset is the lead-in to dusk.
-   Waiting for the standard sunset event would leave the room growing dark
-   for roughly half an hour.
-2. **Publish the phase.** In [automations.yaml](../automations.yaml), find
-   **Mode - Update Current Mode**. A time trigger on the helper wakes the
-   automation. It selects Sunset on `input_select.time_of_day_mode`.
-   One dropdown makes Morning, Day, Sunset and Night mutually exclusive.
-   Sleep and theater have their own switches because either can overlap Sunset.
-3. **Let each room decide.** **Lighting - Kitchen Brightness Update** calls
-   `script.lighting_kitchen`. The [room scripts](../scripts.yaml) know about
-   sleep, playback and brightness. The hallway motion path waits for movement
-   and checks that the light is off. Its script reads the same phase when
-   someone arrives.
-4. **Start dimming.** At the evening −0.3° crossing, Night begins. The
-   [brightness curve](../template/sensors.yaml) measures progress from that
-   time to the preferred dimming deadline. A curve update can dim an already
-   lit kitchen. It cannot turn the kitchen back on after someone turns it off.
+Home Assistant's state machine and event bus give us two ways to use the same information. An automation can subscribe to changes in an entity, or a script can read its current value when some other event requires a decision. Since Home Assistant already distributes state changes to interested consumers, publishing a custom Sunset event would duplicate the notification path for a transition that the mode selector fully describes.
 
-The names describe the experience in these rooms. To adapt the timing, note
-when you first reach for the light on a clear evening and check the sun's
-elevation then. Try that angle across seasons. A west-facing room and a
-shaded room may need different responses to the same phase.
-
-See [Schedule a room's first light](solar-schedule.md) to preview a day,
-follow recovery after a missed transition and display a forecast on
-a dashboard card.
-
-## Share progress, keep brightness local
-
-The curve ranges from 0 at the start of dimming to 1 when the lights reach
-their floor. Each room supplies its own endpoints on a 0–255 scale.
-
-```text
-brightness = round(ceiling × (1 − progress) + floor × progress)
+```mermaid
+flowchart TD
+    A[Solar schedule] --> B[Mode controller]
+    B --> C[Time-of-day mode]
+    C -->|State change| D[Home Assistant event bus]
+    D --> E[Room lighting automation]
+    D --> F[Occupancy simulation]
+    G[Motion event] --> H[Hallway automation]
+    E --> I[Room script]
+    H --> J[Hallway script]
+    C -. Current state .-> I
+    C -. Current state .-> J
 ```
 
-| Room in normal Night operation | Start | Halfway | Fully dimmed |
-| --- | ---: | ---: | ---: |
-| Kitchen | 145 | 90 | 35 |
-| Living room | 190 | 120 | 50 |
-| Hallway | 75 | 50 | 25 |
+The distinction between a **trigger** and a **state dependency** is particularly useful in lighting. A change in mode prompts the kitchen to reevaluate its lighting immediately, whereas the hallway waits for motion before consulting the same mode. During Night, the hallway also reads [dimming progress](lighting.md) to determine how bright the lights should be. Neither a mode change nor an update to the curve can, by itself, illuminate the hallway.
 
-The kitchen and living room follow the curve while lit. A hallway samples
-it on demand. One change to the schedule reaches all three without a master
-script sending a list of brightness commands.
+We apply the same selectivity within an entity. Although a media player reports both playback state and artwork, only a playback transition warrants reevaluating theater lighting. Subscribing to every attribute change would allow a metadata refresh to override a manual adjustment.
 
-**After midnight.** The calendar can advance while the same evening
-continues. During Night before local noon, the curve stays at 1 even if
-the timestamps are missing or already describe the next evening. Morning
-ends that hold. This rule assumes dimming ends before midnight and Morning
-begins before noon. If you adapt the schedule, test a restart after midnight
-and refresh the two timestamps in both orders.
+### Loose coupling
 
-## Pick the smallest useful component
+Consumers depend on the meaning and availability of a shared value. Replacing the astronomical library can leave the interface to every room intact, provided the new calculation preserves the definition of Sunset. Changing that definition has consequences across the installation even if the entity name and its possible values remain identical.
 
-| Question | Where it belongs here |
+## Composition and local decision-making
+
+Combining four time-of-day modes with five binary conditions (sleep, theater mode, active playback, presence and guest status) yields 128 possible combinations before accounting for individual rooms or brightness. While scenes work well for fixed combinations of device states, enumerating the entire lighting policy this way would duplicate many of the same decisions across scenes.
+
+We keep these dimensions independent until a [room script](../scripts.yaml) evaluates the conditions relevant to that room. The script establishes their precedence locally, allowing sleep to affect bedroom lighting differently from kitchen lighting without introducing additional household modes.
+
+Occupancy simulation extends this model by supplying an additional input to existing lighting decisions. A room can apply its usual sleep behavior to a simulated occupant without changing the sleep or presence information available to other subsystems. Subsequent refinements to the room's lighting policy apply to both uses.
+
+## Observation, intent and command
+
+A control that accepts user input and displays device state presents a particular risk in an event-driven system. If the automation interprets a display update as a new request, reflecting the result of a command can initiate another command.
+
+| System | User intent | Command | Source of feedback |
+| --- | --- | --- | --- |
+| Lighting | Physical paddle input | Set the bulb group level | Reported bulb brightness |
+| Audio | Dashboard selection | Change speaker group membership | Reported speaker topology |
+
+The [wall controls](lighting.md#physical-controls-and-feedback) expose paddle events separately from level reports, so successive presses can express distinct requests even when the reported level remains unchanged.
+
+For audio, the same dashboard switch represents both the requested and observed membership of a speaker. The [automation](../automations.yaml) therefore compares the selection with the reported group before initiating a change. When the switch merely reflects a successful join, the two already agree.
+
+## Consistency and recovery
+
+Independent consumers of an event can run in either order. A transition to Night, for example, can initiate both a room lighting decision and a recalculation of dimming progress. If the room reads the previous value, the subsequent change in progress gives it another opportunity to adjust.
+
+Whether that intermediate result is acceptable determines how much coordination an operation requires.
+
+| Strategy | Application | Tradeoff |
+| --- | --- | --- |
+| Reevaluate on a derived state change | A lit room adjusts again when dimming progress changes. | Allows a transient brightness target. |
+| Verify a complete set of inputs | The mode controller waits for a consistent daily schedule. | Delays a transition if a timestamp is unavailable. |
+| Serialize and verify operations | [Sonos grouping](../pyscript/sonos_group.py) checks the resulting topology between speaker moves. | Adds latency to protect the preconditions of each move. |
+
+### Recovery after an interruption
+
+The mode controller can reconstruct the current phase from the time and a valid schedule, skipping any missed transitions and their side effects. Occupancy simulation presents a different problem because the decision to resume a plan also depends on prior intent.
+
+An empty home is consistent with both an active simulation and a deliberate decision to leave it inactive. Persisting the plan allows the system to distinguish those cases on startup and resume an active simulation once it confirms that the home is still unoccupied.
+
+## Architectural patterns and implementation
+
+These patterns follow Home Assistant's native programming model, with integrations supplying observations, helpers and sensors representing state, and automations and scripts coordinating the response.
+
+| Pattern | Application in Home Assistant |
 | --- | --- |
-| What is true now? | An integration reports device state. A helper stores a choice. A template derives a shared value. |
-| What changed enough to warrant a response? | An automation listens for that change, such as playback starting. An artwork refresh can be ignored. |
-| What should this room do now? | A room script handles the priorities when several triggers need the same decision. A simple action can stay in its automation. |
-| What if the next operation depends on a device actually responding? | The [Sonos grouping service](../pyscript/sonos_group.py) checks membership after each move before attempting the next one. |
+| Single source of truth | One selector represents the current time-of-day mode. |
+| Publish/subscribe | Independent automations receive state changes through the native event bus. |
+| Reactive state management | Selected events prompt room scripts to evaluate current conditions. |
+| Derived state | A template sensor calculates dimming progress from time and the lighting schedule. |
+| Separation of concerns | Automations select when to act. Room scripts determine the response. |
+| Unidirectional data flow | Paddle events control the bulbs. Bulb reports update the wall indicator. |
+| State reconciliation | The mode controller recovers the current phase after a missed transition. |
 
-Home Assistant already [delivers state changes to listeners](https://contributors.home-assistant.io/architecture/core/).
-Adding a custom event to announce the same phase would give us two paths
-to debug. A physical button press is different. Two taps can express two
-commands even if the device reports the same state throughout.
-
-## Try the pattern in one room
-
-Start with one shared phase and one room. Open its automation trace and
-compare the trigger, the script's chosen target and the light's report.
-
-- Turn the light off halfway through the ramp. The next tick should leave it off.
-- Change only a media attribute during playback. The room should stay put.
-- Restart across a scheduled transition in a test instance. Recompute the
-  current phase once inputs are ready. A missed trigger will not
-  [replay itself](https://www.home-assistant.io/docs/automation/how-automations-react-to-changes/).
-
-For the same distinction between a command and a report at a wall switch,
-see [A wall dimmer that follows smart bulbs](smart-bulb-dimmer.md).
-
-## Leave a decision another maintainer can check
-
-Someone reading a trace can see that the kitchen automation skipped a
-brightness update. What they cannot see is why that matters to the person
-in the room. This is especially easy to lose when a new AI session takes
-over a change.
-
-Try writing down one interaction before editing the automation.
-
-| Question | Example |
-| --- | --- |
-| What did the person ask for? | Leave the kitchen dark after a manual off during the evening ramp. |
-| Which change can act? | A curve tick may adjust a lit kitchen. A new phase gets its own decision. |
-| How could a plausible edit break it? | Moving the on-state check to the top of the automation would also block the first Sunset turn-on. |
-| How would you catch that? | Exercise both triggers with the light off. Compare the trace and the device report for each. |
-
-Record what you observed separately from what you inferred. An action
-trace can show the requested level even when the bulb never reported it.
-Leave the next maintainer the relevant configuration, the test result,
-any untested cases and a way to undo the change.
-
-Using AI to maintain a rule and asking a model to make a decision in a
-room are separate choices. For a runtime model, decide which actions it
-may request and what happens when its response is late, missing or wrong.
-For instance, a model could suggest a color palette while Home Assistant
-still checks whether the room should be lit. Try the suggestion with
-device actions disconnected before giving it control.
+We use Pyscript where the calculation requires a specialized library, as with Astral, or where each operation depends on the verified result of the previous one, as with speaker grouping. Home Assistant retains responsibility for scheduling and event delivery in both cases, so the same entity history and automation traces remain available across the boundary with Python.

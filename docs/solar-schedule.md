@@ -1,111 +1,75 @@
-# Schedule a room's first light
+# Solar Architecture and House Modes
 
-A room with a shaded window can need help while the sun is still above
-the horizon. Start with an observation. At the moment you reach for a
-switch, check the elevation on `sun.sun` and whether the sun is rising.
-If you only need a reaction as the sun crosses an angle, try a native
-[Sun elevation trigger](https://www.home-assistant.io/triggers/sun.elevation_crossed_threshold/).
+The solar architecture separates astronomical calculation from the household's interpretation of daylight. Astral calculates when the sun reaches a specified elevation, while the mode controller assigns meaning to the intervals between those crossings. Home Assistant schedules the transitions and distributes mode changes to independent consumers.
 
-Here the dashboard also needs to answer “When is the next crossing?”
-and the evening curve needs a start time. That makes a forecast useful.
+## Solar elevation as an environmental input
 
-## Turn an angle into a time
+The objective of the evening lighting policy is to compensate for fading daylight before indoor lighting becomes inadequate. A fixed offset from sunset approximates that point, but the time it takes the sun to descend through its last few degrees above the horizon varies with latitude and season. A lighting schedule based on elevation accommodates that variation throughout the year.
 
-[The Pyscript service](../pyscript/solar_schedule.py) uses Astral from
-Home Assistant Core, the configured location and the local date. It uses
-Astral's standard refraction correction and measures from a level horizon.
-Site altitude alone cannot tell us how far below the observer the horizon
-lies. Two models can give different times for the same angle, especially
-near the horizon. Check the result in the room across seasons.
+Solar elevation is predictable from location and date, which makes it useful for scheduling even though it measures only one of the factors that influence indoor illuminance. Cloud cover, shading and window orientation can produce substantially different conditions across rooms. Where those differences warrant a local measurement, a room can incorporate an illuminance sensor into its own lighting decision while retaining the same time-of-day model as the rest of the house.
 
-| Direction | Elevation | Date and time helper | Use |
-| --- | ---: | --- | --- |
-| Rising | −18° | `input_datetime.night_ends` | Morning starts |
-| Rising | −0.3° | `input_datetime.sunrise_starts` | First Light on the Home dashboard |
-| Rising | +6° | `input_datetime.sunrise_ends` | Day starts |
-| Falling | +6° | `input_datetime.sunset_starts` | Sunset starts |
-| Falling | −0.3° | `input_datetime.sunset_ends` | Night starts |
+![Solar elevation and mode boundaries over a local day, including the First Light dashboard forecast](images/solar.svg)
 
-In Developer Tools → Actions, try a preview with a date in your local
-summer and another in winter. The service uses Pyscript with `hass_is_global` and
-`allow_all_imports` enabled. Review the permissions this gives every
-Pyscript file before enabling them. A preview leaves the schedule and helpers alone.
+## Time-of-day modes
 
-```yaml
-action: pyscript.solar_schedule
-data:
-  local_date: "2027-06-21"
-  publish: false
+A single selector represents four mutually exclusive phases. Each boundary specifies both an elevation and a direction of travel, allowing the same angle to carry different meanings in the morning and evening.
+
+| Mode | Entry condition | Interpretation in this installation |
+| --- | --- | --- |
+| Morning | Rising through −18° | Early waking period with low-level lighting |
+| Day | Rising through +6° | Normal daylight operation |
+| Sunset | Falling through +6° | Supplemental lighting during fading daylight |
+| Night | Falling through −0.3° | Start of progressive dimming |
+
+**Sleep, Guest and Home Theater are independent of the daylight phase.** Because the mode controller continues to track daylight during sleep, room scripts can use the current phase as soon as sleep ends. Restoring the phase that was active at bedtime would discard any transitions that occurred overnight.
+
+The [dashboard](../custom_templates/dashboard_solar.jinja) uses the same astronomical data at a finer resolution. Its Golden Hour forecast coincides with the start of Sunset, whereas First Light (−0.3° rising) falls within Morning. Separating forecasts from mode transitions allows the schedule to include five crossings while the selector retains four modes.
+
+## Predictive scheduling
+
+A native elevation trigger is sufficient for an automation that only needs to act at a crossing. Publishing a dated schedule also makes that crossing available to consumers that need to reason about it before or after it occurs.
+
+| Consumer | Information required |
+| --- | --- |
+| Dashboard | The next forecast time, including tomorrow's First Light after Golden Hour |
+| Mode controller | The interval containing the current time, including after an outage |
+| [Progressive dimming](lighting.md) | The time Night began, from which to calculate elapsed time |
+
+The mode controller evaluates the current phase whenever a scheduled boundary arrives or the calculation service publishes a verified schedule. **Both triggers use the same verification criteria**, so the controller can recover from a missed boundary as soon as a valid schedule becomes available.
+
+```mermaid
+flowchart TD
+    A[Location, local date and time zone] --> B[Astral via Pyscript]
+    B --> C[Daily schedule]
+    C --> D[Dashboard forecasts]
+    C --> E[Native time triggers]
+    C -->|Verified publication| F[Mode controller]
+    E --> F
+    F --> G[Time-of-day mode]
+    G --> H[Room automations]
+    G --> I[Dimming progress]
+    C -->|Evening boundary| I
+    J[Lighting deadline] --> I
 ```
 
-Look for five increasing times on the requested date. At high latitudes a
-crossing can be absent. This design rejects that day. Decide how the house
-should behave in that season before using these thresholds there.
+### Calculation assumptions
 
-## Let Home Assistant own the clock
+The [Pyscript service](../pyscript/solar_schedule.py) uses the Astral library supplied with Home Assistant Core to calculate crossings for an explicit local date. It assumes a level horizon and uses Astral's default refraction correction. Differences in either assumption can shift the calculated time of a crossing, particularly near sunrise and sunset.
 
-In [automations.yaml](../automations.yaml), **Refresh solar schedule**
-requests today's times at startup and after the local date changes. It
-checks every 15 minutes and skips the calculation when the published
-date and all five helpers agree. Only today's schedule can be published.
+The calculation service rejects an incomplete schedule because the phase model assumes that all required crossings occur in order on the same local date. At latitudes where a threshold is seasonally unreachable, adopting the same model would require a policy for the missing interval.
 
-A write to five helpers produces up to five separate state changes.
-The service marks the schedule as updating, writes only changed values
-and reads them back. Only then does it put today's date and the complete
-schedule on `pyscript.solar_schedule_status`. The individual helpers can
-show intermediate values. Consumers that need the whole set should check
-the date and compare the helpers with the published schedule. Both the
-refresh automation and the mode controller use the [same verification
-macro](../custom_templates/solar_schedule.jinja). Load it with
-`homeassistant.reload_custom_templates` before enabling those automations.
-A missing import prevents both checks from running, including the path
-that would normally raise a notification.
+## Schedule consistency and recovery
 
-**Mode - Update Current Mode** checks that agreement at each scheduled
-boundary and when a schedule becomes available. It selects the phase that
-applies now, skipping a selection if the phase is already correct. For
-example, a restart during Day can catch up directly to Day without running
-the Morning lighting routine first. The preferred dimming deadline follows
-the local weekday independently.
+Home Assistant writes each date and time helper independently, so timestamps from two different dates can coexist during a refresh even when each individual value is valid. To establish that the schedule is consistent, the calculation service reads back all five timestamps before publishing the complete set with its effective date.
 
-In a test instance, make one helper unavailable before a refresh.
-The previous phase should hold and a notification should appear. Restore
-the helper after a boundary. On retry, check the five times, the phase
-and the trace of the room automation. An unchanged phase should leave
-the room alone.
+The [verification predicate](../custom_templates/solar_schedule.jinja) requires that date to match the current local date and every helper to agree with its published value. Tomorrow's First Light is an optional forecast, which allows today's controls to continue operating if the additional calculation fails.
 
-## Show the next light cue
+Once the schedule passes verification, the [mode controller](../automations.yaml) selects the interval containing the current time. This makes evaluation idempotent and limits recovery to a single mode change even when an outage spans several transitions.
 
-The Home card shows **First Light** at −0.3° rising and **Golden Hour**
-at +6° falling. At the start of each displayed minute, it switches to
-the next cue. This can be up to 59 seconds before the crossing. The
-house still changes mode at the scheduled second, and Day starts later
-than First Light.
+| Schedule and mode state | Controller behavior |
+| --- | --- |
+| Verified schedule, correct phase | Leave the selector unchanged. |
+| Verified schedule, different phase | Select the current phase directly, skipping any missed intervals. |
+| Missing, stale or inconsistent schedule | Retain the last selected phase while Home Assistant retries publication. |
 
-After Golden Hour we need tomorrow's morning time. The solar service
-calculates one more crossing for the next local date and publishes it as
-`tomorrow_sunrise_starts` on `pyscript.solar_schedule_status`. The five
-helpers and their verified schedule stay on today's date. If the
-forecast fails, today's controls still work.
-
-The [card macro](../custom_templates/dashboard_solar.jinja) selects one
-event for the label, time and icon. It can use yesterday's forecast
-while waiting for today's publication, provided the forecast is dated
-today and the displayed minute is still ahead. Without a valid next cue
-the card shows **Solar times** and **Unavailable**.
-
-Load both Jinja files with `homeassistant.reload_custom_templates`.
-After installing the service, publish today's date once or wait for the
-next scheduled publication. A Mushroom template card can then use the
-same macro for all three fields.
-
-```yaml
-type: custom:mushroom-template-card
-primary: "{% from 'dashboard_solar.jinja' import next_light %}{{ next_light().label }}"
-secondary: "{% from 'dashboard_solar.jinja' import next_light %}{{ next_light().time }}"
-icon: "{% from 'dashboard_solar.jinja' import next_light %}{{ next_light().icon }}"
-```
-
-To check the evening handoff, preview tomorrow's date and compare
-`sunrise_starts` with the forecast attribute. After the Golden Hour
-minute begins, the card should show that morning time through midnight.
+Holding the last phase protects consumers from a partial update at the cost of a potentially stale mode during a prolonged failure. The refresh automation reports the failure and periodically retries publication.
