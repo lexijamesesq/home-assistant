@@ -1,0 +1,6 @@
+{# A group can report away while an individual tracker is still unavailable. #}
+{% macro residents_verified_away() -%}
+  {% set members = expand('group.residents') %}
+  {{ members | count > 0 and
+     members | selectattr('state', 'in', ['unknown', 'unavailable', 'home']) | list | count == 0 }}
+{%- endmacro %}
