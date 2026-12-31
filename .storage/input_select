@@ -32,6 +32,17 @@
           "automation"
         ],
         "initial": "none"
+      },
+      {
+        "id": "guest_evidence",
+        "name": "Guest Evidence",
+        "options": [
+          "none",
+          "checking",
+          "seen",
+          "cancelled",
+          "confirmed"
+        ]
       }
     ]
   }

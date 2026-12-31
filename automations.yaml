@@ -447,15 +447,30 @@
   actions:
   - entity_id: light.studio_closet
     action: light.turn_off
-- alias: Start Welcome Lighting
-  trigger:
+- id: f7213450ce71441880c50a427d5c9c06
+  alias: Start Welcome Lighting
+  triggers:
   - platform: state
     entity_id: group.residents
     to: home
+    id: resident
   - platform: state
     entity_id: input_boolean.mode_guest
     to: 'on'
-  action:
+    id: guest
+  conditions:
+  - condition: or
+    conditions:
+    - condition: not
+      conditions:
+      - condition: trigger
+        id: guest
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: input_boolean.guest_continuing
+        state: 'on'
+  actions:
   - choose:
     - conditions:
       - condition: state
@@ -475,7 +490,6 @@
         - script.lighting_bedroom
         - script.lighting_den
         - script.lighting_den_cabinets
-  id: f7213450ce71441880c50a427d5c9c06
 - id: ee1380ba381c47d7a9bcafec1ef2345e
   alias: Sleep Mode Started - Turn Off Lights
   triggers:
@@ -1123,6 +1137,19 @@
   - platform: state
     entity_id: input_boolean.mode_guest
     to: 'on'
+    id: guest
+  conditions:
+  - condition: or
+    conditions:
+    - condition: not
+      conditions:
+      - condition: trigger
+        id: guest
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: input_boolean.guest_continuing
+        state: 'on'
   actions:
   - delay: 00:00:02
   - data:
@@ -1178,6 +1205,9 @@
     to: 'off'
     for:
       minutes: 10
+  - trigger: event
+    event_type: guest_check_insecure
+    id: guest
   conditions:
   - condition: and
     conditions:
@@ -1187,17 +1217,43 @@
     - condition: state
       entity_id: group.residents
       state: not_home
-    - condition: state
-      entity_id: input_boolean.mode_guest
-      state: 'off'
+    - condition: or
+      conditions:
+      - condition: and
+        conditions:
+        - condition: not
+          conditions:
+          - condition: trigger
+            id: guest
+        - condition: state
+          entity_id: input_boolean.mode_guest
+          state: 'off'
+      - condition: and
+        conditions:
+        - condition: trigger
+          id: guest
+        - condition: state
+          entity_id: input_boolean.mode_guest
+          state: 'on'
+        - condition: or
+          conditions:
+          - condition: state
+            entity_id: input_boolean.guest_continuing
+            state: 'on'
+          - condition: not
+            conditions:
+            - condition: state
+              entity_id:
+              - binary_sensor.garage_actual
+              - binary_sensor.front_door
+              state: 'off'
     - condition: not
       conditions:
       - condition: state
         entity_id: lock.front_door_lock
         state: unknown
     - condition: template
-      value_template: '{{ states.lock.august_web_garage_door.state != ''unknown''
-        }}'
+      value_template: '{{ states(''lock.august_web_garage_door'') != ''unknown'' }}'
   actions:
   - data:
       title: Condo
@@ -2116,42 +2172,108 @@
             sound: gentle-alarm.wav
       action: notify.lexi_phone
   mode: restart
-- alias: Mode - Guest On
-  trigger:
+- id: 6f492c1175884e6b9460b5877791d806
+  alias: Mode - Guest On
+  triggers:
   - platform: state
     entity_id:
     - binary_sensor.garage_actual
     - binary_sensor.garage_door
     - binary_sensor.front_door
     to: 'on'
+    from: 'off'
   - platform: event
     event_type: mode_guest_turn_on
-  condition:
+  conditions:
   - condition: state
     entity_id: group.residents
     state: not_home
-  action:
-  - service: input_boolean.turn_on
-    entity_id: input_boolean.mode_guest
-  id: 6f492c1175884e6b9460b5877791d806
-- alias: Mode - Guest Off
-  trigger:
-  - platform: state
+  actions:
+  - entity_id: input_boolean.mode_guest
+    action: input_boolean.turn_on
+- id: 639dbc905e0d423ba47e67b66e865866
+  alias: Mode - Guest Off
+  description: A return retains the theater safeguard. Otherwise require a full quiet
+    interval with both exits closed and no confirmed visit.
+  triggers:
+  - trigger: state
     entity_id: group.residents
     to: home
-  - platform: state
-    entity_id: group.motion_guest_areas
-    to: 'off'
-    for:
-      minutes: 30
-  condition:
+    id: return
+  - trigger: state
+    entity_id:
+    - input_boolean.mode_guest
+    - group.motion_guest_areas
+    - binary_sensor.garage_actual
+    - binary_sensor.front_door
+    - input_select.guest_evidence
+    - input_boolean.mode_home_theater
+    to:
+    id: change
+  - trigger: homeassistant
+    event: start
+    id: reload
+  - trigger: event
+    event_type: automation_reloaded
+    id: reload
+  actions:
+  - condition: state
+    entity_id: input_boolean.mode_guest
+    state: 'on'
   - condition: state
     entity_id: input_boolean.mode_home_theater
     state: 'off'
-  action:
-  - service: input_boolean.turn_off
+  - if:
+    - condition: trigger
+      id: return
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.mode_guest
+    - stop: Resident returned
+  - condition: state
+    entity_id:
+    - binary_sensor.garage_actual
+    - binary_sensor.front_door
+    state: 'off'
+  - condition: state
     entity_id: input_boolean.mode_guest
-  id: 639dbc905e0d423ba47e67b66e865866
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: input_select.guest_evidence
+      state: confirmed
+  - condition: state
+    entity_id: input_boolean.mode_home_theater
+    state: 'off'
+  - condition: state
+    entity_id: group.motion_guest_areas
+    state: 'off'
+  - delay: 00:30:00
+  - condition: state
+    entity_id:
+    - binary_sensor.garage_actual
+    - binary_sensor.front_door
+    state: 'off'
+  - condition: state
+    entity_id: input_boolean.mode_guest
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: input_select.guest_evidence
+      state: confirmed
+  - condition: state
+    entity_id: input_boolean.mode_home_theater
+    state: 'off'
+  - condition: state
+    entity_id: group.motion_guest_areas
+    state: 'off'
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.mode_guest
+  mode: restart
 - alias: Mode - Sleep Toggle
   trigger:
   - platform: event
@@ -3699,13 +3821,9 @@
   description: Start on a real departure, phase change or guest clear. Restoring an
     entity does not grant permission to start a plan.
   triggers:
-  - trigger: state
-    entity_id: group.residents
-    to: not_home
-    for:
-      minutes: 4
+  - trigger: event
+    event_type: guest_departure_checked
     id: departure
-    from: home
   - trigger: state
     entity_id: input_select.time_of_day_mode
     to:
@@ -3722,10 +3840,35 @@
     to: 'off'
     id: guest_cleared
     from: 'on'
+  conditions:
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: input_select.guest_evidence
+      state:
+      - checking
+      - seen
+      - cancelled
+  - condition: or
+    conditions:
+    - condition: not
+      conditions:
+      - condition: trigger
+        id: mode
+    - condition: state
+      entity_id: group.residents
+      state: not_home
+      for:
+        minutes: 4
   actions:
   - alias: A real change may arrive before Pyscript registers. Cancel if eligibility
       changes.
-    if: '{{ not is_state(''pyscript.virtual_lexi_ready'', ''on'') }}'
+    if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: pyscript.virtual_lexi_ready
+        state: 'on'
     then:
     - wait_for_trigger:
       - trigger: state
@@ -3759,6 +3902,19 @@
     state:
     - Sunset
     - Night
+  - alias: Check the individual trackers behind the resident group
+    condition: template
+    value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
+      | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home'']) | list
+      | count == 0) }}'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: input_select.guest_evidence
+      state:
+      - checking
+      - seen
+      - cancelled
   - action: pyscript.virtual_lexi_start
   mode: restart
 - id: '1781413769428'
@@ -3791,9 +3947,23 @@
   - trigger: state
     entity_id: group.residents
     to: home
+    id: resident
   - trigger: state
     entity_id: input_boolean.mode_guest
     to: 'on'
+    id: guest
+  conditions:
+  - condition: or
+    conditions:
+    - condition: not
+      conditions:
+      - condition: trigger
+        id: guest
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: input_boolean.guest_continuing
+        state: 'on'
   actions:
   - action: input_boolean.turn_off
     target:
@@ -3802,8 +3972,9 @@
       - input_boolean.virtual_sleep
       - input_boolean.virtual_home_theater
       - input_boolean.virtual_home_theater_playing
-  - condition: template
-    value_template: '{{ is_state(''pyscript.virtual_lexi_ready'', ''on'') }}'
+  - condition: state
+    entity_id: pyscript.virtual_lexi_ready
+    state: 'on'
   - action: pyscript.virtual_lexi_stop
   mode: single
 - id: '1781413788771'
@@ -4469,3 +4640,424 @@
       lights: light.upstairs_patio
       up: event.upstairs_patio_dimmer_scene_002
       down: event.upstairs_patio_dimmer_scene_001
+- id: '1798750145373'
+  alias: Guest - Check sustained insecurity
+  description: Keep the existing warning available during a continuing visit or a
+    gap in exit coverage. The notification automation rechecks the locks and occupancy.
+  triggers:
+  - trigger: state
+    entity_id:
+    - group.residents
+    - sensor.dashboard_home_state
+    to:
+    id: security
+  - trigger: state
+    entity_id:
+    - binary_sensor.garage_actual
+    - binary_sensor.front_door
+    to:
+    id: exit
+  - trigger: homeassistant
+    event: start
+    id: reload
+  - trigger: event
+    event_type: automation_reloaded
+    id: reload
+  conditions:
+  - condition: or
+    conditions:
+    - condition: not
+      conditions:
+      - condition: trigger
+        id: exit
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: input_boolean.guest_continuing
+        state: 'on'
+  actions:
+  - condition: state
+    entity_id: group.residents
+    state: not_home
+  - condition: state
+    entity_id: sensor.dashboard_home_state
+    state: Insecure
+  - delay: 00:10:00
+  - condition: state
+    entity_id: input_boolean.mode_guest
+    state: 'on'
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: input_boolean.guest_continuing
+      state: 'on'
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id:
+        - binary_sensor.garage_actual
+        - binary_sensor.front_door
+        state: 'off'
+  - event: guest_check_insecure
+  mode: restart
+- id: '1798750155933'
+  alias: Guest - Evaluate presence
+  description: Resolve a departure before simulation starts. Keep the visit origin
+    through possible exits, but require fresh evidence after a coverage gap.
+  triggers:
+  - trigger: state
+    entity_id: group.residents
+    to: not_home
+    from: home
+    id: depart
+  - trigger: state
+    entity_id: group.residents
+    not_to: not_home
+    id: reset
+  - trigger: state
+    entity_id: group.residents
+    to: not_home
+    from: home
+    id: decision
+    for:
+      seconds: 240
+  - trigger: state
+    entity_id: input_boolean.mode_guest
+    to: 'off'
+    from: 'on'
+    id: clear
+  - trigger: state
+    entity_id: binary_sensor.main_floor_person_detected
+    to: 'on'
+    from: 'off'
+    id: person
+  - trigger: state
+    entity_id:
+    - binary_sensor.garage_actual
+    - binary_sensor.front_door
+    not_to: 'off'
+    id: exit
+  - trigger: homeassistant
+    event: start
+    id: reload
+  - trigger: event
+    event_type: automation_reloaded
+    id: reload
+  conditions:
+  - condition: or
+    conditions:
+    - condition: not
+      conditions:
+      - condition: trigger
+        id: person
+    - condition: state
+      entity_id:
+      - binary_sensor.garage_actual
+      - binary_sensor.front_door
+      state: 'off'
+      for:
+        seconds: 5
+  actions:
+  - choose:
+    - alias: Discard stale evidence on startup or automation reload
+      conditions:
+      - condition: trigger
+        id: reload
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: none
+      - condition: state
+        entity_id: input_boolean.mode_guest
+        state: 'off'
+      - condition: state
+        entity_id: input_boolean.guest_continuing
+        state: 'on'
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.guest_continuing
+    - alias: Open a four-minute assessment on a genuine departure
+      conditions:
+      - condition: trigger
+        id: depart
+      - condition: state
+        entity_id: group.residents
+        state: not_home
+      - alias: Check the individual trackers behind the resident group
+        condition: template
+        value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
+          | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home'']) |
+          list | count == 0) }}'
+      - condition: state
+        entity_id: input_boolean.mode_guest
+        state: 'off'
+      - condition: state
+        entity_id: input_boolean.virtual_lexi
+        state: 'off'
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: checking
+    - alias: Preserve confirmed visits through tracker gaps
+      conditions:
+      - condition: trigger
+        id: reset
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: group.residents
+          state: home
+        - condition: not
+          conditions:
+          - condition: state
+            entity_id: input_select.guest_evidence
+            state: confirmed
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: none
+    - alias: Respect a Guest clear during the assessment
+      conditions:
+      - condition: trigger
+        id: clear
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.guest_continuing
+      - if:
+        - condition: state
+          entity_id: input_select.guest_evidence
+          state:
+          - checking
+          - seen
+        then:
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.guest_evidence
+          data:
+            option: cancelled
+        else:
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.guest_evidence
+          data:
+            option: none
+    - alias: Discard pre-exit evidence
+      conditions:
+      - condition: trigger
+        id: exit
+      - condition: state
+        entity_id: input_select.guest_evidence
+        state: seen
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: checking
+    - alias: Return to ordinary inactivity checks after a possible exit
+      conditions:
+      - condition: trigger
+        id: exit
+      - condition: state
+        entity_id: input_select.guest_evidence
+        state: confirmed
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: none
+    - alias: Remember a fresh detection until the departure decision
+      conditions:
+      - condition: trigger
+        id: person
+      - condition: state
+        entity_id: input_select.guest_evidence
+        state:
+        - checking
+        - seen
+      - condition: state
+        entity_id: group.residents
+        state: not_home
+      - condition: state
+        entity_id:
+        - binary_sensor.garage_actual
+        - binary_sensor.front_door
+        state: 'off'
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: input_boolean.mode_guest
+          state: 'on'
+        - condition: and
+          conditions:
+          - condition: state
+            entity_id: group.residents
+            state: not_home
+          - alias: Check the individual trackers behind the resident group
+            condition: template
+            value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
+              | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home''])
+              | list | count == 0) }}'
+          - condition: state
+            entity_id: input_boolean.mode_guest
+            state: 'off'
+          - condition: state
+            entity_id: input_boolean.virtual_lexi
+            state: 'off'
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: seen
+    - alias: Confirm an active visit without creating an arrival
+      conditions:
+      - condition: trigger
+        id: person
+      - condition: state
+        entity_id: group.residents
+        state: not_home
+      - condition: state
+        entity_id:
+        - binary_sensor.garage_actual
+        - binary_sensor.front_door
+        state: 'off'
+      - condition: state
+        entity_id: input_boolean.mode_guest
+        state: 'on'
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: input_select.guest_evidence
+          state: confirmed
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: confirmed
+    - alias: An entry or manual selection already activated Guest
+      conditions:
+      - condition: trigger
+        id: decision
+      - condition: state
+        entity_id: input_select.guest_evidence
+        state: seen
+      - condition: state
+        entity_id: input_boolean.mode_guest
+        state: 'on'
+      - condition: state
+        entity_id:
+        - binary_sensor.garage_actual
+        - binary_sensor.front_door
+        state: 'off'
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: confirmed
+    - alias: Friends stayed behind. Mark the origin before publishing Guest.
+      conditions:
+      - condition: trigger
+        id: decision
+      - condition: state
+        entity_id: input_select.guest_evidence
+        state:
+        - checking
+        - seen
+      - condition: state
+        entity_id:
+        - binary_sensor.garage_actual
+        - binary_sensor.front_door
+        state: 'off'
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: input_select.guest_evidence
+          state: seen
+        - condition: state
+          entity_id: input_boolean.mode_home_theater
+          state: 'on'
+      - condition: state
+        entity_id: group.residents
+        state: not_home
+      - alias: Check the individual trackers behind the resident group
+        condition: template
+        value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
+          | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home'']) |
+          list | count == 0) }}'
+      - condition: state
+        entity_id: input_boolean.mode_guest
+        state: 'off'
+      - condition: state
+        entity_id: input_boolean.virtual_lexi
+        state: 'off'
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.guest_continuing
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: confirmed
+      - if:
+        - condition: state
+          entity_id: group.residents
+          state: not_home
+        - alias: Check the individual trackers behind the resident group
+          condition: template
+          value_template: '{{ (expand(''group.residents'') | count > 0 and expand(''group.residents'')
+            | selectattr(''state'',''in'',[''unknown'',''unavailable'',''home''])
+            | list | count == 0) }}'
+        - condition: state
+          entity_id: input_boolean.mode_guest
+          state: 'off'
+        - condition: state
+          entity_id: input_boolean.virtual_lexi
+          state: 'off'
+        - condition: state
+          entity_id:
+          - binary_sensor.garage_actual
+          - binary_sensor.front_door
+          state: 'off'
+        then:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.mode_guest
+        else:
+        - action: input_boolean.turn_off
+          target:
+            entity_id: input_boolean.guest_continuing
+        - action: input_select.select_option
+          target:
+            entity_id: input_select.guest_evidence
+          data:
+            option: none
+    - alias: Release the departure decision to Virtual Lexi
+      conditions:
+      - condition: trigger
+        id: decision
+      - condition: state
+        entity_id: input_select.guest_evidence
+        state:
+        - checking
+        - seen
+        - cancelled
+      sequence:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.guest_evidence
+        data:
+          option: none
+      - event: guest_departure_checked
+  mode: queued
