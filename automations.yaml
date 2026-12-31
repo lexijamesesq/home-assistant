@@ -615,36 +615,65 @@
   mode: single
 - id: a12ed7dbc9f54516abdfba834138931b
   alias: Update Switch Colors
+  description: Morning and Night set the switch colors. Recover missed changes at
+    startup or when leaving Night late, preserving custom colors during recovery.
   triggers:
-  - entity_id: input_select.time_of_day_mode
-    to: Morning
-    trigger: state
-  - entity_id: input_select.time_of_day_mode
-    to: Night
-    trigger: state
+  - trigger: state
+    entity_id: input_select.time_of_day_mode
+    to:
+    - Morning
+    - Night
+  - trigger: state
+    entity_id: input_select.time_of_day_mode
+    to:
+    - Day
+    - Sunset
+    not_from:
+    - Morning
+    - Day
+    - Sunset
+  - trigger: homeassistant
+    event: start
   actions:
   - delay: 00:00:01
-  - choose:
-    - conditions:
+  - variables:
+      pending: "{{ (state_attr('group.led_color_when_on', 'entity_id') or []) +\n
+        \  (state_attr('group.led_color_when_off', 'entity_id') or []) }}"
+      boundary: "{{ trigger.platform | default('') == 'state' and trigger.from_state
+        is not none and\n   [trigger.from_state.state, trigger.to_state.state] in
+        [['Night', 'Morning'], ['Sunset', 'Night']] }}"
+  - repeat:
+      sequence:
       - condition: state
         entity_id: input_select.time_of_day_mode
-        state: Night
-      sequence:
-      - target:
-          entity_id:
-          - group.led_color_when_off
-          - group.led_color_when_on
-        data:
-          value: 190
-        action: number.set_value
-    default:
-    - target:
-        entity_id:
-        - group.led_color_when_off
-        - group.led_color_when_on
-      data:
-        value: 255
-      action: number.set_value
+        state:
+        - Morning
+        - Day
+        - Sunset
+        - Night
+      - variables:
+          color: '{{ 190 if is_state(''input_select.time_of_day_mode'', ''Night'')
+            else 255 }}'
+          targets: "{% set match = namespace(ids=[]) %}\n{% for control in expand(pending)
+            if is_number(control.state) %}\n  {% set current = control.state | int
+            %}\n  {% if current != color and (boundary or current in [190, 255]) %}\n
+            \   {% set match.ids = match.ids + [control.entity_id] %}\n  {% endif
+            %}\n{% endfor %}\n{{ match.ids }}"
+          pending: '{{ pending | reject(''has_value'') | list }}'
+      - if: '{{ targets | count > 0 }}'
+        then:
+        - action: number.set_value
+          target:
+            entity_id: '{{ targets }}'
+          data:
+            value: '{{ color }}'
+      - if: '{{ repeat.first and pending | count > 0 }}'
+        then:
+        - wait_template: '{{ pending | reject(''has_value'') | list | count == 0 }}'
+          timeout: 00:01:00
+          continue_on_timeout: true
+      until: '{{ pending | count == 0 or repeat.index == 2 }}'
+  mode: restart
 - alias: Update Lights at Late Night
   trigger:
   - platform: time
