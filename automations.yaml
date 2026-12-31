@@ -3696,11 +3696,8 @@
   mode: restart
 - id: '1781413766625'
   alias: Virtual Lexi - Start
-  description: Starts Virtual Lexi when residents leave during the evening, when mode
-    reaches Sunset/Night while already away, or when guest mode clears while still
-    away (symmetric to the escape-hatch teardown on guest-on; closes the late-guest-clear
-    gap where that night's Sunset/Night re-arm has already passed). Generates a fresh
-    plan; the engine fires it. Guarded so it never restarts an in-progress sim.
+  description: Start on a real departure, phase change or guest clear. Restoring an
+    entity does not grant permission to start a plan.
   triggers:
   - trigger: state
     entity_id: group.residents
@@ -3708,19 +3705,46 @@
     for:
       minutes: 4
     id: departure
+    from: home
   - trigger: state
     entity_id: input_select.time_of_day_mode
-    to: Sunset
+    to:
+    - Sunset
+    - Night
     id: mode
-  - trigger: state
-    entity_id: input_select.time_of_day_mode
-    to: Night
-    id: mode
+    from:
+    - Morning
+    - Day
+    - Sunset
+    - Night
   - trigger: state
     entity_id: input_boolean.mode_guest
     to: 'off'
     id: guest_cleared
-  conditions:
+    from: 'on'
+  actions:
+  - alias: A real change may arrive before Pyscript registers. Cancel if eligibility
+      changes.
+    if: '{{ not is_state(''pyscript.virtual_lexi_ready'', ''on'') }}'
+    then:
+    - wait_for_trigger:
+      - trigger: state
+        entity_id: pyscript.virtual_lexi_ready
+        to: 'on'
+        id: ready
+      - trigger: state
+        entity_id:
+        - group.residents
+        - input_boolean.mode_guest
+        - input_boolean.virtual_lexi
+        - input_select.time_of_day_mode
+        to:
+        id: changed
+      timeout: 00:00:30
+      continue_on_timeout: true
+    - if: '{{ not wait.completed or wait.trigger.id != ''ready'' }}'
+      then:
+      - stop: The start expired or eligibility changed before registration.
   - condition: state
     entity_id: group.residents
     state: not_home
@@ -3735,9 +3759,8 @@
     state:
     - Sunset
     - Night
-  actions:
   - action: pyscript.virtual_lexi_start
-  mode: single
+  mode: restart
 - id: '1781413769428'
   alias: Virtual Lexi - Next Event (engine)
   description: 'Event engine: fires the next plan event at its scheduled absolute
@@ -3749,14 +3772,21 @@
   - condition: state
     entity_id: input_boolean.virtual_lexi
     state: 'on'
+  - condition: state
+    entity_id: group.residents
+    state: not_home
+  - condition: state
+    entity_id: input_boolean.mode_guest
+    state: 'off'
+  - condition: template
+    value_template: '{{ is_state(''pyscript.virtual_lexi_ready'', ''on'') }}'
   actions:
   - action: pyscript.virtual_lexi_fire_next
   mode: single
 - id: '1781413772654'
   alias: Virtual Lexi - Stop (escape hatch)
-  description: Resident/guest home -> tear down the sim. Directly clears all virtual
-    flags (insurance even if pyscript fails) then calls pyscript stop to neutralize
-    the pending engine fire and re-assert the full base lighting layer.
+  description: On arrival or guest mode, clear virtual flags immediately. If the simulation
+    service is available, retire the pending event and reapply base lighting.
   triggers:
   - trigger: state
     entity_id: group.residents
@@ -3772,35 +3802,62 @@
       - input_boolean.virtual_sleep
       - input_boolean.virtual_home_theater
       - input_boolean.virtual_home_theater_playing
+  - condition: template
+    value_template: '{{ is_state(''pyscript.virtual_lexi_ready'', ''on'') }}'
   - action: pyscript.virtual_lexi_stop
   mode: single
 - id: '1781413788771'
   alias: Virtual Lexi - Recover On HA Start
-  description: After an HA restart mid-sim, fire any plan events that came due during
-    the outage so the schedule resyncs (red-team C1). The recipe + cursor + next-event
-    time persist across reboot; catchup replays overdue events.
+  description: Resume a running plan when occupancy and Pyscript are ready. Clear
+    restored flags on confirmed presence. Leave inactive plans alone.
   triggers:
   - trigger: homeassistant
     event: start
+  - trigger: state
+    entity_id: group.residents
+    not_from: home
+    to: not_home
+  - trigger: state
+    entity_id: input_boolean.mode_guest
+    not_from: 'on'
+    to: 'off'
+  - trigger: state
+    entity_id: pyscript.virtual_lexi_ready
+    to: 'on'
   conditions:
   - condition: state
     entity_id: input_boolean.virtual_lexi
     state: 'on'
   actions:
-  - alias: Wait briefly for Pyscript to register catch-up
-    wait_for_trigger:
-    - trigger: event
-      event_type: service_registered
-      event_data:
-        domain: pyscript
-        service: virtual_lexi_catchup
-    timeout: 00:00:15
-    continue_on_timeout: true
+  - if:
+    - condition: or
+      conditions:
+      - condition: state
+        entity_id: group.residents
+        state: home
+      - condition: state
+        entity_id: input_boolean.mode_guest
+        state: 'on'
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id:
+        - input_boolean.virtual_lexi
+        - input_boolean.virtual_sleep
+        - input_boolean.virtual_home_theater
+        - input_boolean.virtual_home_theater_playing
+    - stop: A resident or guest supersedes the restored plan.
   - condition: state
-    entity_id: input_boolean.virtual_lexi
-    state: 'on'
+    entity_id: group.residents
+    state: not_home
+  - condition: state
+    entity_id: input_boolean.mode_guest
+    state: 'off'
+  - condition: template
+    value_template: '{{ is_state(''pyscript.virtual_lexi_ready'', ''on'') }}'
   - action: pyscript.virtual_lexi_catchup
   mode: single
+  max_exceeded: silent
 - id: '1781488978783'
   alias: Alarm - Perimeter Breach
   description: When armed_home or armed_night, any perimeter door/window OR Garage

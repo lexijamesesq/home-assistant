@@ -387,3 +387,17 @@ def virtual_lexi_test_action(action="tv_browsing"):
     """Integration testing — apply a single state_change."""
     log.info("virtual_lexi test: %s", action)
     _apply(action)
+
+
+@time_trigger("startup", "shutdown")
+def virtual_lexi_readiness(trigger_time=None):
+    """Expose availability during this load only, without persisting new intent."""
+    if trigger_time == "startup":
+        task.sleep(0)
+    ready = trigger_time == "startup" and all(
+        [
+            service.has_service("pyscript", f"virtual_lexi_{action}")
+            for action in ("start", "fire_next", "catchup", "stop")
+        ]
+    )
+    state.set("pyscript.virtual_lexi_ready", "on" if ready else "off")
