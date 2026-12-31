@@ -90,9 +90,8 @@ repository is its record and its git backup. It is public.
 Clone it and use the native hooks above. On the Pi the same hooks run in the
 Terminal & SSH add-on: `tools/install-hooks.sh` sets them up, and every commit
 or push there starts with `. /config/tools/pi-hook-env.sh`, because an SSH
-command loads no shell profile. The [installer](tools/install-hooks.sh) documents
-the add-on packages, persistent tools and private scan inputs. After an
-add-on update, check with `bash /config/tools/install-hooks.sh --check`.
+command loads no shell profile. The README's "Checks on the Pi" says what
+provides each piece.
 
 ### Build / Test
 

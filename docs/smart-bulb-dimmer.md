@@ -1,55 +1,63 @@
-# Smart bulb dimmers and the direction of control
+# A wall dimmer that follows smart bulbs
 
-A group of LIFX bulbs is fading up to 170. An Inovelli Red wall
-dimmer reports 60 a moment later. In a bidirectional synchronization
-scheme, that stale report can send the bulbs straight back to 60.
-Increasing the tolerance handles rounding errors, but the size of the
-discrepancy tells us nothing about who requested a change.
+A bulb group is fading up to 170. A wall dimmer reports 60 a moment later.
+If every change on either side commands the other, the bulbs reverse
+direction. A bigger tolerance can hide small rounding differences, but it
+cannot tell an old report from a new request.
 
-In Smart Bulb Mode the bulbs stay powered. The switch has two distinct
-roles in the [lighting system](lighting.md). Its paddle supplies input.
-Its level indicator displays the state of the bulbs. Home Assistant
-exposes the paddle events separately from the dimmer level, which lets
-us give each role its own automation.
+The useful distinction is what a person did. A paddle press commands
+the bulbs. A brightness report tells the indicator what to display.
 
-```mermaid
-flowchart TD
-    P[Paddle events] -->|Tap or hold| B[Bulb group]
-    A[Room script or dashboard] -->|Command| B
-    B -->|Reported state| R[Compare levels]
-    I[Wall indicator] -->|Reported state| R
-    R -->|Correct display| I
+```text
+Paddle tap or hold ──► room light group ──► dimmer indicator
+Scene or dashboard ──► room light group ──► dimmer indicator
+Late dimmer report ──► compare with group ──► correct indicator if needed
 ```
 
-## A gesture has a beginning and an end
+## Pair the two blueprints
 
-The [paddle blueprint](../blueprints/automation/lexijamesesq/room_paddle.yaml)
-translates taps into on and off commands. A hold starts a single
-transition toward the upper or lower limit. The remaining distance
-sets the duration, giving a nominal rate of 75 brightness units per
-second. The bulbs perform the fade, so its speed doesn't depend on a
-sequence of network round trips.
+This setup uses an Inovelli Red dimmer in Smart Bulb Mode and a LIFX light
+group. The bulbs must stay powered. Check that your dimmer can display a
+level without changing power to the bulbs and that it exposes separate
+paddle events. The paddle blueprint requires Home Assistant 2026.7 or later.
 
-On release, the automation requests fresh readings from the group
-members and uses the reported group level to stop the fade. Latency
-still matters at release. If the release event is lost, the fade ends
-at the limit and the automation times out.
+1. Create an automation from [Room paddle](../blueprints/automation/lexijamesesq/room_paddle.yaml).
+   Select the bulb group, the up event (scene 002) and the down event
+   (scene 001). Verify the device reports `KeyPressed`, `KeyHeldDown`
+   and `KeyReleased`. Save the automation so the second blueprint can see it.
+2. Create another from [Room dimmer indicator](../blueprints/automation/lexijamesesq/room_dimmer_indicator.yaml).
+   Choose the same bulb group, the paddle automation you just saved and
+   the dimmer's light entity. The dimmer is the display target.
+3. Point dashboards and voice assistants at the bulb group. Check for an
+   older automation that sends dimmer level changes back to the group.
+   Running both control paths recreates the original problem.
 
-## Feedback can correct the display
+## Why a hold feels smooth
 
-The [indicator blueprint](../blueprints/automation/lexijamesesq/room_dimmer_indicator.yaml)
-compares both sides after reports settle and the paddle automation
-goes idle. It tolerates three brightness units of scale conversion
-between Z-Wave and Home Assistant. The bulb group determines both
-power and level for the display.
+On hold, the paddle automation requests one fade toward the limit. On
+release it reads the bulbs and holds the level they reached. A stream of
+small network commands would make the speed depend on round-trip latency.
 
-The bar may briefly lag behind the room. In exchange, even a late
-report that restarts the comparison can only cause a write to the
-indicator. The feedback path has no authority to command the bulbs.
+The indicator automation waits for reports to settle and checks that the
+paddle automation is idle. It tolerates a difference of three brightness
+units to account for scale conversion. A delayed report can cause another
+comparison, but the only device this automation writes to is the dimmer.
 
-The den's [paddle binding] and [indicator binding] show how the two
-automations share a bulb group. Only the second needs the dimmer's
-light entity.
+## Test the direction of control
 
-[paddle binding]: https://github.com/lexijamesesq/home-assistant/blob/f195fea3dd58fa1f5fc65c10edcb2e5397994a49/automations.yaml#L4436-L4444
-[indicator binding]: https://github.com/lexijamesesq/home-assistant/blob/f195fea3dd58fa1f5fc65c10edcb2e5397994a49/automations.yaml#L2882-L2890
+Use a room where a temporary light change is welcome. Record its original
+state and restore it afterward.
+
+| Try | Look for |
+| --- | --- |
+| Tap up and down | The group follows the paddle. The indicator catches up. |
+| Hold and release midway | The fade stops without a second jump. Check individual bulbs if they disagree. |
+| Set the group to 170, then set only the indicator to 60 | The group stays at 170. The indicator returns near 170. |
+| Turn the group off, then send a stale level to the indicator | The bulbs stay off. The indicator returns to off. |
+
+If the bulbs reverse, compare both automation traces and look for a second
+writer. If only the bar moves, the correction is doing its job. The next
+real lighting event can still change the room normally.
+
+See [how the house reacts to a change](architecture.md) for the same
+approach applied to room scripts and shared daylight information.
