@@ -1752,67 +1752,19 @@
       browser_id:
       - mbp_firefox
     action: browser_mod.navigate
-- id: 6e5ae7c8487448d4bcc5323c8d6008be
-  alias: DateTime - Update Sunrise Starts
-  triggers:
-  - platform: state
-    entity_id: sensor.suncalc_sunriseend
-  actions:
-  - target:
-      entity_id: input_datetime.sunrise_starts
-    data:
-      datetime: '{{ states(''sensor.suncalc_sunriseend'') }}'
-    action: input_datetime.set_datetime
-- id: b06eeaaa28554a4bb1c49e9351f1f7c1
-  alias: DateTime - Update Sunrise Ends
-  triggers:
-  - platform: state
-    entity_id: sensor.suncalc_goldenhourend
-  actions:
-  - target:
-      entity_id: input_datetime.sunrise_ends
-    data:
-      datetime: '{{ states(''sensor.suncalc_goldenhourend'') }}'
-    action: input_datetime.set_datetime
-- id: 90a77d4e29f14956aae6167126225278
-  alias: DateTime - Update Sunset Starts
-  triggers:
-  - platform: state
-    entity_id: sensor.suncalc_goldenhour
-  actions:
-  - target:
-      entity_id: input_datetime.sunset_starts
-    data:
-      datetime: '{{ states(''sensor.suncalc_goldenhour'') }}'
-    action: input_datetime.set_datetime
-- id: 507928c9e276427c8579823b9e06df63
-  alias: DateTime - Update Sunset Ends
-  triggers:
-  - platform: state
-    entity_id: sensor.suncalc_sunsetstart
-  actions:
-  - target:
-      entity_id: input_datetime.sunset_ends
-    data:
-      datetime: '{{ states(''sensor.suncalc_sunsetstart'') }}'
-    action: input_datetime.set_datetime
-- id: 66b947e63c43489397a98d0186ff9896
-  alias: DateTime - Update Night Ends
-  triggers:
-  - platform: state
-    entity_id: sensor.suncalc_nightend
-  actions:
-  - target:
-      entity_id: input_datetime.night_ends
-    data:
-      datetime: '{{ states(''sensor.suncalc_nightend'') }}'
-    action: input_datetime.set_datetime
 - id: a9124ce7b2c248aeba4f7e7c8ebba3d3
   alias: DateTime - Update Preferred Lighting Times
+  description: Refresh the local dimming deadline at midnight or startup. Check hourly
+    in case the daily change was missed.
   triggers:
-  - platform: state
-    entity_id:
-    - input_datetime.sunset_ends
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: 0
+    seconds: 1
+  conditions:
+  - '{{ states(''input_datetime.prefer_lighting_low_time'')[:10] != now().date().isoformat()
+    }}'
   actions:
   - target:
       entity_id: input_datetime.prefer_lighting_low_time
@@ -1820,9 +1772,8 @@
       datetime: '{{ prefer_low }}'
     action: input_datetime.set_datetime
   variables:
-    prefer_low: '{{ states(''sensor.date'') ~ '' 20:00:00'' if now().strftime(''%A'')|lower
-      in [''sunday'', ''monday'', ''tuesday'', ''wednesday'', ''thursday''] else states(''sensor.date'')
-      ~ '' 21:00:00'' }}'
+    prefer_low: '{{ today_at(''21:00'' if now().weekday() in [4, 5] else ''20:00'').strftime(''%Y-%m-%d
+      %H:%M:%S'') }}'
 - alias: Energy Tariff - Select On-Peak
   trigger:
   - platform: time
@@ -1943,56 +1894,6 @@
   - service: cover.toggle
     entity_id: cover.garage_actual
   id: 71554398c0e346d59794a1c8d8379008
-- alias: Mode - Manually Reset After HA Start
-  trigger:
-  - platform: homeassistant
-    event: start
-  condition:
-  - condition: or
-    conditions:
-    - condition: and
-      conditions:
-      - condition: not
-        conditions:
-        - condition: state
-          entity_id: input_select.time_of_day_mode
-          state: Morning
-      - condition: time
-        after: input_datetime.night_ends
-        before: input_datetime.sunrise_ends
-    - condition: and
-      conditions:
-      - condition: not
-        conditions:
-        - condition: state
-          entity_id: input_select.time_of_day_mode
-          state: Day
-      - condition: time
-        after: input_datetime.sunrise_ends
-        before: input_datetime.sunset_starts
-    - condition: and
-      conditions:
-      - condition: not
-        conditions:
-        - condition: state
-          entity_id: input_select.time_of_day_mode
-          state: Sunset
-      - condition: time
-        after: input_datetime.sunset_starts
-        before: input_datetime.sunset_ends
-    - condition: and
-      conditions:
-      - condition: not
-        conditions:
-        - condition: state
-          entity_id: input_select.time_of_day_mode
-          state: Night
-      - condition: time
-        after: input_datetime.sunset_ends
-        before: input_datetime.night_ends
-  action:
-  - event: mode_reset_after_ha_start
-  id: 208e6f9c413b4ef9b9ee5a7c50fa6bb0
 - alias: Manually Reset Energy Off-Peak Tariff
   trigger:
   - platform: homeassistant
@@ -2096,10 +1997,9 @@
   - service: lock.unlock
     entity_id: lock.august_web_garage_door
   id: 99d48fa1b2f44df7a92e4e63bcf8c0c6
-- alias: Mode - Update Current Mode
-  trigger:
-  - platform: event
-    event_type: mode_reset_after_ha_start
+- id: a9c2f8e880f84814bf38200487b361f8
+  alias: Mode - Update Current Mode
+  triggers:
   - platform: time
     at: input_datetime.night_ends
   - platform: time
@@ -2108,59 +2008,87 @@
     at: input_datetime.sunset_starts
   - platform: time
     at: input_datetime.sunset_ends
-  mode: restart
-  action:
+  - platform: state
+    entity_id: pyscript.solar_schedule_status
+    to:
+  conditions:
+  - "{% set status = 'pyscript.solar_schedule_status' %}\n{% set schedule = state_attr(status,
+    'schedule') or {} %}\n{% set check = namespace(ok=is_state(status, now().date().isoformat())
+    and schedule | count == 5) %}\n{% for key, stamp in schedule.items() %}\n  {%
+    if not is_state('input_datetime.' ~ key, stamp) %}{% set check.ok = false %}{%
+    endif %}\n{% endfor %}\n{{ check.ok }}"
+  actions:
   - choose:
     - conditions:
       - condition: time
         after: input_datetime.night_ends
         before: input_datetime.sunrise_ends
       sequence:
-      - service: input_select.select_option
-        target:
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: input_select.time_of_day_mode
+          state: Morning
+      - target:
           entity_id: input_select.time_of_day_mode
         data:
           option: Morning
+        action: input_select.select_option
     - conditions:
       - condition: time
         after: input_datetime.sunrise_ends
         before: input_datetime.sunset_starts
       sequence:
-      - service: input_select.select_option
-        target:
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: input_select.time_of_day_mode
+          state: Day
+      - target:
           entity_id: input_select.time_of_day_mode
         data:
           option: Day
+        action: input_select.select_option
     - conditions:
       - condition: time
         after: input_datetime.sunset_starts
         before: input_datetime.sunset_ends
       sequence:
-      - service: input_select.select_option
-        target:
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: input_select.time_of_day_mode
+          state: Sunset
+      - target:
           entity_id: input_select.time_of_day_mode
         data:
           option: Sunset
+        action: input_select.select_option
     - conditions:
       - condition: time
         after: input_datetime.sunset_ends
         before: input_datetime.night_ends
       sequence:
-      - service: input_select.select_option
-        target:
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: input_select.time_of_day_mode
+          state: Night
+      - target:
           entity_id: input_select.time_of_day_mode
         data:
           option: Night
+        action: input_select.select_option
     default:
-    - service: notify.lexi_phone
-      data:
+    - data:
         title: Home Assistant
         message: Unable to update current mode. No conditions matched.
         data:
           push:
             thread-id: system
             sound: gentle-alarm.wav
-  id: a9c2f8e880f84814bf38200487b361f8
+      action: notify.lexi_phone
+  mode: restart
 - alias: Mode - Guest On
   trigger:
   - platform: state
@@ -2461,15 +2389,52 @@
   - service: rest_command.docker_restart_plex
   - event: event_service_upgrading_plex
   id: 5e5d95d26ad14efc87488e932c40e97a
-- alias: Query Suncalc
-  trigger:
-  - platform: time_pattern
-    hours: /1
-    minutes: 0
-    seconds: 0
-  action:
-  - service: shell_command.query_suncalc
-  id: 4f2f9c9c99a14949862fa60334cc0f82
+- id: 4f2f9c9c99a14949862fa60334cc0f82
+  alias: Refresh solar schedule
+  description: Publish today's crossings once after midnight or at startup. Retry
+    unverified schedules every 15 minutes.
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: pyscript.solar_schedule_status
+    to: ready
+  - trigger: time_pattern
+    minutes: /15
+    seconds: 15
+  conditions:
+  - "{% set status = 'pyscript.solar_schedule_status' %}\n{% set schedule = state_attr(status,
+    'schedule') or {} %}\n{% set check = namespace(ok=is_state(status, now().date().isoformat())
+    and schedule | count == 5) %}\n{% for key, stamp in schedule.items() %}\n  {%
+    if not is_state('input_datetime.' ~ key, stamp) %}{% set check.ok = false %}{%
+    endif %}\n{% endfor %}\n{{ not check.ok }}"
+  actions:
+  - wait_template: '{{ has_value(''pyscript.solar_schedule_status'') }}'
+    timeout: 00:00:30
+    continue_on_timeout: true
+  - if: '{{ wait.completed }}'
+    then:
+    - action: pyscript.solar_schedule
+      data:
+        local_date: '{{ now().date().isoformat() }}'
+        publish: true
+      response_variable: solar
+      continue_on_error: true
+    - if: '{{ solar is defined and solar is mapping and solar.get(''ok'', false) and
+        is_state(''pyscript.solar_schedule_status'', now().date().isoformat()) }}'
+      then:
+      - action: persistent_notification.dismiss
+        data:
+          notification_id: solar_schedule
+      - stop: Solar schedule verified
+  - action: persistent_notification.create
+    data:
+      notification_id: solar_schedule
+      title: Solar schedule unavailable
+      message: No verified solar schedule for {{ now().date() }}. Check the solar
+        schedule trace and Pyscript. Home Assistant retries every 15 minutes.
+  mode: single
+  max_exceeded: silent
 - id: 2e470db960fa421686c0904a91894653
   alias: Downstairs Patio Dimmer Lights Sync
   description: Mirror settled bulb power and brightness to the Inovelli indicator.
