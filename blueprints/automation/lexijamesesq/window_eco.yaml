@@ -1,0 +1,212 @@
+blueprint:
+  name: Pause normal climate control while windows are open
+  domain: automation
+  description: Use one instance and one restored helper per thermostat. Pending records
+    a window opening. Only a successful command followed by Eco feedback authorizes
+    a return to the normal preset. Existing Eco and Off are preserved.
+  source_url: https://github.com/lexijamesesq/home-assistant/blob/main/blueprints/automation/lexijamesesq/window_eco.yaml
+  input:
+    windows:
+      name: Group of window contacts
+      selector:
+        entity:
+          domain: group
+    thermostat:
+      name: Thermostat with eco and none presets
+      selector:
+        entity:
+          domain: climate
+    override:
+      name: Window Eco state
+      description: A dedicated input select with idle, pending and owned options in
+        that order. Allow it to restore its last state.
+      selector:
+        entity:
+          domain: input_select
+mode: queued
+variables:
+  zone: !input thermostat
+  contacts: !input windows
+  memory: !input override
+trigger_variables:
+  window_group: !input windows
+triggers:
+- trigger: state
+  entity_id: !input windows
+  from: 'off'
+  to: 'on'
+  id: opened
+- trigger: state
+  entity_id: !input windows
+  to: 'on'
+  for:
+    seconds: 15
+  id: qualified
+- trigger: template
+  value_template: "{% set members = state_attr(window_group, 'entity_id') or [] %}
+    {{ is_state(window_group, 'off') and members | count > 0 and\n   members | select('is_state',
+    'off') | list | count == members | count }}"
+  id: closed
+- trigger: state
+  entity_id: !input thermostat
+  attribute: preset_mode
+  to: none
+  id: normal
+- trigger: state
+  entity_id: !input thermostat
+  to: 'off'
+  id: disabled
+- trigger: state
+  entity_id: !input thermostat
+  from:
+  - unknown
+  - unavailable
+  id: recovered
+- trigger: homeassistant
+  event: start
+  id: boot
+- trigger: event
+  event_type: automation_reloaded
+  id: reload
+- trigger: time_pattern
+  minutes: /5
+  id: retry
+conditions:
+- condition: or
+  conditions:
+  - condition: trigger
+    id: opened
+  - condition: state
+    entity_id: !input override
+    state:
+    - pending
+    - owned
+actions:
+- alias: Record the opening even if this thermostat is temporarily offline
+  if:
+  - condition: trigger
+    id: opened
+  - condition: state
+    entity_id: !input override
+    state: idle
+  - condition: state
+    entity_id: !input windows
+    state: 'on'
+  then:
+  - action: input_select.select_option
+    target:
+      entity_id: !input override
+    data:
+      option: pending
+- alias: Recheck an interrupted opening after a full interval at startup
+  if:
+  - condition: trigger
+    id: boot
+  - condition: state
+    entity_id: !input override
+    state: pending
+  - condition: state
+    entity_id: !input windows
+    state: 'on'
+  then:
+  - delay:
+      seconds: 15
+- choose:
+  - alias: Release a completed override or respect a manual change
+    conditions:
+    - condition: template
+      value_template: "{{ is_state(zone, 'off') or\n   (is_state(memory, 'owned')
+        and has_value(zone) and is_state_attr(zone, 'preset_mode', 'none')) or\n   (trigger.id
+        in ['normal', 'disabled'] and trigger.from_state is not none and\n    (trigger.id
+        == 'disabled' or trigger.from_state.attributes.get('preset_mode') == 'eco')
+        and\n    trigger.to_state.last_updated > states[memory].last_changed) }}"
+    sequence:
+    - action: input_select.select_option
+      target:
+        entity_id: !input override
+      data:
+        option: idle
+  - alias: Restore only after every contact reports closed
+    conditions:
+    - condition: state
+      entity_id: !input windows
+      state: 'off'
+    - condition: template
+      value_template: '{% set members = state_attr(contacts, ''entity_id'') or []
+        %} {{ members | count > 0 and members | select(''is_state'', ''off'') | list
+        | count == members | count }}'
+    sequence:
+    - if:
+      - condition: state
+        entity_id: !input override
+        state: pending
+      then:
+      - action: input_select.select_option
+        target:
+          entity_id: !input override
+        data:
+          option: idle
+      else:
+      - condition: state
+        entity_id: !input override
+        state: owned
+      - condition: template
+        value_template: '{{ has_value(zone) and is_state_attr(zone, ''preset_mode'',
+          ''eco'') }}'
+      - action: climate.set_preset_mode
+        target:
+          entity_id: !input thermostat
+        data:
+          preset_mode: none
+      - alias: Finish this release before handling a queued reopening
+        wait_template: '{{ has_value(zone) and is_state_attr(zone, ''preset_mode'',
+          ''none'') }}'
+        timeout: 00:00:30
+        continue_on_timeout: false
+      - action: input_select.select_option
+        target:
+          entity_id: !input override
+        data:
+          option: idle
+  - alias: Leave pre-existing or unconfirmed Eco alone
+    conditions:
+    - condition: state
+      entity_id: !input override
+      state: pending
+    - condition: template
+      value_template: '{{ has_value(zone) and is_state_attr(zone, ''preset_mode'',
+        ''eco'') }}'
+    sequence:
+    - action: input_select.select_option
+      target:
+        entity_id: !input override
+      data:
+        option: idle
+  - alias: Apply Eco to this zone and wait for its own feedback
+    conditions:
+    - condition: state
+      entity_id: !input override
+      state: pending
+    - condition: state
+      entity_id: !input windows
+      state: 'on'
+      for:
+        seconds: 15
+    - condition: template
+      value_template: '{{ has_value(zone) and is_state_attr(zone, ''preset_mode'',
+        ''none'') }}'
+    sequence:
+    - action: climate.set_preset_mode
+      target:
+        entity_id: !input thermostat
+      data:
+        preset_mode: eco
+    - wait_template: '{{ has_value(zone) and is_state_attr(zone, ''preset_mode'',
+        ''eco'') }}'
+      timeout: 00:00:30
+      continue_on_timeout: false
+    - action: input_select.select_option
+      target:
+        entity_id: !input override
+      data:
+        option: owned
