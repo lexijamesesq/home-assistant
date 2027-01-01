@@ -1,16 +1,11 @@
 """Virtual Lexi — behavioral presence simulation.
 
-Intent-driven generation, event-driven execution. The night is generated as a
-list of absolute-time occupant-state transitions, persisted to JSON; a single
-HA time-trigger automation (virtual_next_event) fires one event at a time via
-virtual_lexi_fire_next. There is NO sustained task — HA's time machinery does
-all the waiting, so a pyscript reload or HA reboot loses nothing (plan file +
-counter cursor + input_datetime persist; the trigger re-arms).
+Home Assistant owns the clock. A saved recipe regenerates the same list of
+absolute-time events, with a restored cursor pointing to the next one. After
+an interruption, reconcile the current activity and arm the next future event.
 
-The simulator's vocabulary is INTENTS (watch / den_work / go_to_bed / wake).
-Each intent expands into occupant-state NUDGES the existing lighting system
-reacts to; the only direct light ops are the ones real Lexi performs (the
-"turn off downstairs lights" voice command, the bedroom switch).
+Virtual sleep and theater flags drive the existing room scripts. Direct actions
+cover the downstairs shutoff, the bathroom and lights out.
 """
 
 import random
@@ -28,7 +23,8 @@ NEXT_DT = "input_datetime.virtual_next_event_time"
 CURSOR = "counter.virtual_event_cursor"
 
 GROUP_DOWNSTAIRS = "group.downstairs_inside_lights"
-BEDROOM_OFF = ["light.bedroom", "light.bathroom", "light.bathroom_wc_dimmer"]
+BATHROOM_OFF = ["light.bathroom", "light.bathroom_wc_dimmer"]
+BEDROOM_OFF = ["light.bedroom"] + BATHROOM_OFF
 # Re-asserted (after flags cleared) when the sim is interrupted, so a returning
 # resident/guest walks into a correctly-lit house (red-team C3).
 BASE_SCRIPTS = [
@@ -225,8 +221,12 @@ def _remap(events, start, time_scale):
 # pyscript has no file I/O; regenerating from the recipe is deterministic and
 # survives reboot via the durable input_text + counter + input_datetime.
 # ----------------------------------------------------------------------------
-def _current_events():
-    r = json.loads(state.get(RECIPE))
+def _current_events(recipe):
+    r = json.loads(recipe)
+    if not isinstance(r["seed"], int) or not isinstance(r["shadow"], bool):
+        raise ValueError("invalid simulation recipe")
+    if not isinstance(r["scale"], (int, float)) or r["scale"] <= 0:
+        raise ValueError("invalid simulation scale")
     start = dt.datetime.strptime(r["start"], DTFMT)
     events = _remap(generate_plan(start, random.Random(r["seed"])), start, r["scale"])
     return events, r["shadow"]
@@ -273,26 +273,142 @@ def _arm(tstr):
     input_datetime.set_datetime(entity_id=NEXT_DT, datetime=target.strftime(DTFMT))
 
 
-def _fire_one():
-    """Execute the event at the cursor, advance, schedule the next. Returns
-    True if another event remains armed."""
-    if state.get(ACTIVE) != "on":
-        return False
-    events, shadow = _current_events()
-    idx = int(float(state.get(CURSOR)))
-    if idx >= len(events):
+def _eligible():
+    # The HA automations also check these. A stop can land between service calls.
+    return (
+        state.get(ACTIVE) == "on"
+        and state.get("group.residents") == "not_home"
+        and state.get("input_boolean.mode_guest") == "off"
+    )
+
+
+def _set_flag(entity, enabled):
+    if not _eligible() or state.get(entity) == ("on" if enabled else "off"):
+        return
+    if enabled:
+        input_boolean.turn_on(entity_id=entity, blocking=True)
+    else:
+        input_boolean.turn_off(entity_id=entity, blocking=True)
+
+
+def _reconcile(missed):
+    """Publish the current activity once. Keep only direct effects still in force."""
+    phase = missed[-1]
+    if phase == "goodnight_downstairs":
+        # Clearing theater now would relight downstairs. The next sleep step
+        # retires any restored theater flags under the sleep lighting policy.
+        light.turn_off(entity_id=GROUP_DOWNSTAIRS)
+        return
+
+    was_asleep = state.get(SLEEP) == "on"
+    asleep = phase in ("sleep_mode", "lights_out")
+    if asleep:
+        # Suppress pause lighting before releasing the old theater state.
+        _set_flag(SLEEP, True)
+    if phase == "tv_browsing":
+        _set_flag(VHT, True)
+        _set_flag(VHTP, False)
+    elif phase == "tv_playing":
+        # Establish playback before enabling the theater's browsing lights.
+        _set_flag(VHTP, True)
+        _set_flag(VHT, True)
+    elif _eligible() and (state.get(VHT) == "on" or state.get(VHTP) == "on"):
+        input_boolean.turn_off(entity_id=[VHT, VHTP], blocking=True)
+    if not _eligible():
+        return
+
+    if phase == "wake":
+        # Only clean up the bathroom if we entered bedtime before going offline.
+        if was_asleep and "lights_out" in missed:
+            light.turn_off(entity_id=BATHROOM_OFF)
+        _set_flag(SLEEP, False)
+        return
+
+    if asleep:
+        light.turn_off(entity_id=GROUP_DOWNSTAIRS)
+    if phase == "sleep_mode" and _eligible():
+        light.turn_on(entity_id="light.bathroom")
+    elif phase == "lights_out" and _eligible():
+        light.turn_off(entity_id=BEDROOM_OFF)
+        if was_asleep and _eligible():
+            # Restoring an already-on sleep flag can lose the two-minute
+            # shutdown. Downstairs is covered above. Refresh the remaining rooms.
+            script.turn_on(
+                entity_id=[
+                    "script.lighting_den",
+                    "script.lighting_den_cabinets",
+                    "script.lighting_patio",
+                    "script.lighting_patio_string_lights",
+                ]
+            )
+
+
+def _advance(recovering):
+    """Share one cursor between the HA clock and recovery, including a late tick."""
+    task.unique("advance", kill_me=True)
+    if not _eligible():
+        return
+    now = dt.datetime.now()
+    try:
+        if dt.datetime.strptime(state.get(NEXT_DT), DTFMT) > now:
+            return
+        try:
+            recipe = state.get(RECIPE)
+            position = state.get(CURSOR)
+        except NameError:
+            recipe = position = None
+        missing = (None, "unknown", "unavailable")
+        if recipe in missing or position in missing:
+            log.warning(
+                "virtual_lexi: plan helpers unavailable, retrying in one minute"
+            )
+            _arm((now + dt.timedelta(minutes=1)).strftime(DTFMT))
+            return
+        events, shadow = _current_events(recipe)
+        cursor = int(position)
+        if not 0 <= cursor <= len(events):
+            raise ValueError("invalid simulation cursor")
+    except (ValueError, TypeError, KeyError, NameError, OverflowError):
+        log.error("virtual_lexi: invalid plan or clock, retiring active simulation")
+        input_boolean.turn_off(entity_id=ACTIVE, blocking=True)
+        input_boolean.turn_off(entity_id=[SLEEP, VHT, VHTP])
+        return
+
+    cutoff = now.strftime(DTFMT)
+    end = cursor
+    while end < len(events) and events[end]["t"] <= cutoff:
+        end += 1
+    if end == cursor:
+        # An old callback can arrive after recovery armed a future event.
+        if cursor >= len(events):
+            input_boolean.turn_off(entity_id=ACTIVE)
+        elif state.get(NEXT_DT) != events[cursor]["t"]:
+            _arm(events[cursor]["t"])
+        return
+
+    phase = events[end - 1]["sc"]
+    finishing_walk = phase == "sleep_mode" and (
+        state.get(VHT) == "on" or state.get(VHTP) == "on"
+    )
+    if recovering or end > cursor + 1 or finishing_walk:
+        missed = [e["sc"] for e in events[cursor:end]]
+        log.info("virtual_lexi: reconciling %s events to %s", len(missed), phase)
+        if not shadow:
+            _reconcile(missed)
+    else:
+        event = events[cursor]
+        log.info("virtual_lexi: [%s] %s", event["sc"], event["desc"])
+        if not shadow:
+            _apply(event["sc"])
+    if not _eligible():
+        return
+    counter.set_value(entity_id=CURSOR, value=end, blocking=True)
+    if not _eligible():
+        return
+    if end < len(events):
+        _arm(events[end]["t"])
+    else:
         input_boolean.turn_off(entity_id=ACTIVE)
-        return False
-    e = events[idx]
-    log.info("virtual_lexi: [%s] %s", e["sc"], e["desc"])
-    if not shadow:
-        _apply(e["sc"])
-    counter.increment(entity_id=CURSOR)
-    if idx + 1 < len(events):
-        _arm(events[idx + 1]["t"])
-        return True
-    input_boolean.turn_off(entity_id=ACTIVE)  # past the terminal 'wake' event
-    return False
 
 
 # ----------------------------------------------------------------------------
@@ -344,26 +460,13 @@ def virtual_lexi_start(time_scale=1.0, shadow=False):
 @service
 def virtual_lexi_fire_next():
     """Engine tick — invoked by automation.virtual_next_event."""
-    _fire_one()
+    _advance(False)
 
 
 @service
 def virtual_lexi_catchup():
-    """Resilience — on HA start, fire any events whose time passed during the
-    outage so the schedule resyncs (red-team C1)."""
-    if state.get(ACTIVE) != "on":
-        return
-    guard = 0
-    while state.get(ACTIVE) == "on" and guard < 60:
-        try:
-            target = dt.datetime.strptime(state.get(NEXT_DT), DTFMT)
-        except (ValueError, TypeError):
-            break
-        if target > dt.datetime.now():
-            break
-        if not _fire_one():
-            break
-        guard += 1
+    """Resume the current phase of a running plan after an interruption."""
+    _advance(True)
 
 
 @service
