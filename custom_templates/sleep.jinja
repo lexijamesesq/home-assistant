@@ -1,0 +1,6 @@
+{# A missing or future timestamp grants no post-sleep grace. #}
+{% macro sleep_ended_within(minutes) -%}
+  {% set wake = as_timestamp(states('sensor.sleep_ended_at'), 0) %}
+  {{ is_state('input_boolean.mode_sleep', 'off') and
+     0 <= as_timestamp(now()) - wake < minutes * 60 }}
+{%- endmacro %}
