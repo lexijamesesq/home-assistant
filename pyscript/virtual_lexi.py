@@ -221,8 +221,12 @@ def _remap(events, start, time_scale):
 # pyscript has no file I/O; regenerating from the recipe is deterministic and
 # survives reboot via the durable input_text + counter + input_datetime.
 # ----------------------------------------------------------------------------
-def _current_events():
-    r = json.loads(state.get(RECIPE))
+def _current_events(recipe):
+    r = json.loads(recipe)
+    if not isinstance(r["seed"], int) or not isinstance(r["shadow"], bool):
+        raise ValueError("invalid simulation recipe")
+    if not isinstance(r["scale"], (int, float)) or r["scale"] <= 0:
+        raise ValueError("invalid simulation scale")
     start = dt.datetime.strptime(r["start"], DTFMT)
     events = _remap(generate_plan(start, random.Random(r["seed"])), start, r["scale"])
     return events, r["shadow"]
@@ -348,10 +352,26 @@ def _advance(recovering):
     try:
         if dt.datetime.strptime(state.get(NEXT_DT), DTFMT) > now:
             return
-        events, shadow = _current_events()
-        cursor = int(state.get(CURSOR))
-    except (ValueError, TypeError, KeyError, NameError):
-        log.warning("virtual_lexi: incomplete plan at recovery; leaving it unchanged")
+        try:
+            recipe = state.get(RECIPE)
+            position = state.get(CURSOR)
+        except NameError:
+            recipe = position = None
+        missing = (None, "unknown", "unavailable")
+        if recipe in missing or position in missing:
+            log.warning(
+                "virtual_lexi: plan helpers unavailable, retrying in one minute"
+            )
+            _arm((now + dt.timedelta(minutes=1)).strftime(DTFMT))
+            return
+        events, shadow = _current_events(recipe)
+        cursor = int(position)
+        if not 0 <= cursor <= len(events):
+            raise ValueError("invalid simulation cursor")
+    except (ValueError, TypeError, KeyError, NameError, OverflowError):
+        log.error("virtual_lexi: invalid plan or clock, retiring active simulation")
+        input_boolean.turn_off(entity_id=ACTIVE, blocking=True)
+        input_boolean.turn_off(entity_id=[SLEEP, VHT, VHTP])
         return
 
     cutoff = now.strftime(DTFMT)

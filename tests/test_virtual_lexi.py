@@ -215,6 +215,36 @@ class VirtualLexiTests(unittest.TestCase):
         self.assertIn("script.lighting_patio", self.room_scripts)
         self.assertNotIn("script.lighting_bedroom", self.room_scripts)
 
+    def test_scheduled_step_retries_an_unavailable_recipe(self):
+        self.start()
+        self.now = dt.datetime(2025, 1, 1, 18)
+        with patch.dict(self.states, {"input_text.virtual_plan_recipe": "unavailable"}):
+            self.fire()
+            self.assertEqual(self.commands, [])
+            self.assertEqual(self.states[ACTIVE], "on")
+            retry = dt.datetime.fromisoformat(self.states[NEXT])
+            self.assertGreater(retry, self.now)
+        self.now = retry
+        self.fire()
+        self.assertEqual(self.states[PLAYING], "on")
+        self.assertEqual(self.states[NEXT], "2025-01-01 19:09:03")
+
+    def test_broken_recipe_retires_playback_without_another_action(self):
+        self.start()
+        self.next_event()
+        self.next_event()
+        self.states["input_text.virtual_plan_recipe"] = "{}"
+        self.commands.clear()
+        self.next_event()
+        self.assertEqual(self.states[ACTIVE], "off")
+        self.assertEqual(self.states[THEATER], "off")
+        self.assertEqual(self.states[PLAYING], "off")
+        self.assertFalse(
+            any(target.startswith("light.") for target, _ in self.commands)
+        )
+        self.services["virtual_lexi_catchup"]()
+        self.assertEqual(self.states[ACTIVE], "off")
+
     def test_shadow_advances_without_house_commands(self):
         self.start(shadow=True)
         self.now = dt.datetime(2025, 1, 1, 23)
