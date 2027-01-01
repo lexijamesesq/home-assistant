@@ -1,0 +1,11 @@
+# A restored Off flag says nothing about when sleep ended.
+- triggers:
+    - trigger: state
+      entity_id: input_boolean.mode_sleep
+      from: "on"
+      to: "off"
+  sensor:
+    - name: Sleep Ended At
+      unique_id: sleep_ended_at
+      device_class: timestamp
+      state: "{{ trigger.to_state.last_changed.isoformat() }}"

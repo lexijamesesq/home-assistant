@@ -357,9 +357,8 @@ lighting_downstairs_hallway:
       curve: '{{ states(''sensor.brightness_curve_position'') | float(0.5) }}'
       is_sleep: '{{ is_state(''input_boolean.mode_sleep'', ''on'') or is_state(''input_boolean.virtual_sleep'',
         ''on'') }}'
-      sleep_recently_ended: '{{ is_state(''input_boolean.mode_sleep'', ''off'') and
-        (as_timestamp(now()) - as_timestamp(states.input_boolean.mode_sleep.last_changed))
-        < 600 }}'
+      sleep_recently_ended: '{% from ''sleep.jinja'' import sleep_ended_within %}{{
+        sleep_ended_within(10) }}'
       target_brightness: '{% if is_sleep %}{{ brightness.nightlight }}{% elif sleep_recently_ended
         and mode_key in [''night'', ''morning''] %}{{ brightness.nightlight }}{% elif
         mode_key == ''morning'' %}{{ brightness.morning }}{% elif mode_key == ''day''
@@ -390,9 +389,8 @@ lighting_upstairs_hallway_group:
       curve: '{{ states(''sensor.brightness_curve_position'') | float(0.5) }}'
       is_sleep: '{{ is_state(''input_boolean.mode_sleep'', ''on'') or is_state(''input_boolean.virtual_sleep'',
         ''on'') }}'
-      sleep_recently_ended: '{{ is_state(''input_boolean.mode_sleep'', ''off'') and
-        (as_timestamp(now()) - as_timestamp(states.input_boolean.mode_sleep.last_changed))
-        < 600 }}'
+      sleep_recently_ended: '{% from ''sleep.jinja'' import sleep_ended_within %}{{
+        sleep_ended_within(10) }}'
       target_brightness: '{% if is_sleep %}{{ brightness.nightlight }}{% elif sleep_recently_ended
         and mode_key in [''night'', ''morning''] %}{{ brightness.nightlight }}{% elif
         mode_key == ''morning'' %}{{ brightness.morning }}{% elif mode_key == ''day''
@@ -492,9 +490,8 @@ lighting_den_hallway:
       curve: '{{ states(''sensor.brightness_curve_position'') | float(0.5) }}'
       is_sleep: '{{ is_state(''input_boolean.mode_sleep'', ''on'') or is_state(''input_boolean.virtual_sleep'',
         ''on'') }}'
-      sleep_recently_ended: '{{ is_state(''input_boolean.mode_sleep'', ''off'') and
-        (as_timestamp(now()) - as_timestamp(states.input_boolean.mode_sleep.last_changed))
-        < 600 }}'
+      sleep_recently_ended: '{% from ''sleep.jinja'' import sleep_ended_within %}{{
+        sleep_ended_within(10) }}'
       target_brightness: '{% if is_sleep %}{{ brightness.nightlight }}{% elif sleep_recently_ended
         and mode_key in [''night'', ''morning''] %}{{ brightness.nightlight }}{% elif
         mode_key == ''morning'' %}{{ brightness.morning }}{% elif mode_key == ''day''
@@ -525,9 +522,8 @@ lighting_garage_stairs:
       curve: '{{ states(''sensor.brightness_curve_position'') | float(0.5) }}'
       is_sleep: '{{ is_state(''input_boolean.mode_sleep'', ''on'') or is_state(''input_boolean.virtual_sleep'',
         ''on'') }}'
-      sleep_recently_ended: '{{ is_state(''input_boolean.mode_sleep'', ''off'') and
-        (as_timestamp(now()) - as_timestamp(states.input_boolean.mode_sleep.last_changed))
-        < 600 }}'
+      sleep_recently_ended: '{% from ''sleep.jinja'' import sleep_ended_within %}{{
+        sleep_ended_within(10) }}'
       target_brightness: '{% if is_sleep %}{{ brightness.nightlight }}{% elif sleep_recently_ended
         and mode_key in [''night'', ''morning''] %}{{ brightness.nightlight }}{% elif
         mode_key == ''morning'' %}{{ brightness.morning }}{% elif mode_key == ''day''
@@ -552,9 +548,8 @@ lighting_bedroom:
       is_sleep: '{{ is_state(''input_boolean.mode_sleep'', ''on'') or is_state(''input_boolean.virtual_sleep'',
         ''on'') }}'
       light_is_on: '{{ is_state(''light.bedroom'', ''on'') }}'
-      sleep_recently_ended: '{{ is_state(''input_boolean.mode_sleep'', ''off'') and
-        (as_timestamp(now()) - as_timestamp(states.input_boolean.mode_sleep.last_changed))
-        < 5400 }}'
+      sleep_recently_ended: '{% from ''sleep.jinja'' import sleep_ended_within %}{{
+        sleep_ended_within(90) }}'
       color_temp: '{{ 3000 if is_sleep else 3500 }}'
   - choose:
     - conditions:
